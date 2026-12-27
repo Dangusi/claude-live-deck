@@ -2,7 +2,7 @@ import { atom, read } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import { drawnJobs } from './measured.js'
-import { INK, modelName, price } from './memory.js'
+import { INK, modelName, price, TRACK } from './memory.js'
 import type { Piece } from './memory.js'
 import { drawnRest } from './resting.js'
 import { note, total } from './total.js'
@@ -147,7 +147,7 @@ export const registerStatusBar: Register = (on) => {
     const jobsRow = jobs.length ? (
       <Box key="jobs">
         {jobs.map((b, i) => (
-          <Text key={`j${i}`} color={INK[b.color ?? 'grey']} wrap="truncate-end">
+          <Text key={`j${i}`} color={INK[b.color ?? 'grey']} backgroundColor={b.isBar ? TRACK : undefined} wrap="truncate-end">
             {b.text}
           </Text>
         ))}

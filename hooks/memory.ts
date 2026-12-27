@@ -16,6 +16,7 @@ const INPUT: Record<string, number> = {
 const LONG: Record<string, number> = { 'haiku-5-5': 0.5 } // the one model that costs more for a prompt over 100,000 tokens
 // The inks, as plain terminal colours: Claude Code draws the words "green" or "red" in muted shades of its own.
 export const INK = { red: '#c50f1f', yellow: '#c19c00', green: '#13a10e', cyan: '#61d6d6', blue: '#3a96dd', grey: '#767676' }
+export const TRACK = '#3a3a3a' // the empty part of a load bar
 export type Ink = keyof typeof INK
 export type Piece = { text: string; color?: Ink; drop: number } // drop: 1 goes first when narrow
 export type Agent = {

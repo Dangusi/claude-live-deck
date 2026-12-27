@@ -8,6 +8,7 @@ import { claudeFolder } from './total.js'
 // How much of the computer the running commands use. The mod measures nothing and starts nothing: a tool that does
 // (a job queue, a monitor of your own) may write live-deck-jobs.json into the Claude folder (~/.claude):
 //   { "t": 1798405891,                                  when it was written, in seconds; over 75 s old counts as no file
+//     "threads": 12,                                    of the processor: a full bar in a row is all of them; without it no bar
 //     "pc": { "cpu": 0.48, "gpu": 0.42 },               the whole computer, 0 to 1, in any words
 //     "jobs": [{ "session": "<session id>", "name": "render", "cores": 1.3,
 //                "since": 1798405489,                   when it was started or put in line, in seconds
@@ -16,18 +17,23 @@ import { claudeFolder } from './total.js'
 // A job stands in the row of the agent that started it, everything else on one line under the bar. The mod sees every
 // command of every agent, so it is sure when `command` stands in those of one agent only, sent before the job began and
 // not over by then. When it is not sure, no row claims the job.
+// While it can read the file the mod leaves a sign once a minute, live-deck-jobs/<session id> beside it: a writer that
+// shows the jobs itself can stop for the windows with a fresh sign. Old signs may be deleted.
 
 const FILE = 'live-deck-jobs.json'
 const OLD_S = 75 // a status line that writes it may run only every 30 seconds
 export const READ_MS = 5_000 // Claude Code asks for the agents' rows as often
 const LOOK_EVERY = 6 // no file: looked for only every sixth time
+const SIGNS = 'live-deck-jobs'
+const SIGN_MS = 60_000
 const COMMANDS = 300 // remembered, the newest
 const NAME_CHARS = 24
-const CELLS = 6 // of a bar
+const CELLS = 6 // of a bar, each filled in eight steps
+const STEPS = ' ▏▎▍▌▋▊▉'
 const BUSY = new Set(['pending', 'running', 'waiting', 'idle'])
 
 type Job = { key: string; name: string; since: number; cores?: number; command?: string; waiting?: string }
-type Ink = Pick<Piece, 'text' | 'color'>
+export type Ink = Pick<Piece, 'text' | 'color'> & { isBar?: boolean }
 type Command = { owner: string; text: string; at: number; ended?: number } // owner '' = the main conversation
 
 const listOn = atom({ plugin: 'live-deck', key: 'list' } as const, true)
@@ -36,6 +42,8 @@ let commands: Command[] = []
 let jobs: Job[] = [] // of this session
 let pc: { name: string; share: number }[] = []
 let owners = new Map<string, string>() // job -> the agent that started it, '' for none; decided once
+let threads: number | undefined
+let signed = { id: '', at: -Infinity } // the last sign left
 let last = '' // what was read last, to draw only when it changed
 let isThere = false
 let looks = 0
@@ -61,7 +69,7 @@ function ownerOf(j: Job): string {
 }
 
 function parse(text: string, session: string, now: number): boolean {
-  const d = JSON.parse(text) as { t?: unknown; pc?: unknown; jobs?: unknown } | null
+  const d = JSON.parse(text) as { t?: unknown; threads?: unknown; pc?: unknown; jobs?: unknown } | null
   const t = num(d?.t)
   if (!d || t === undefined || Math.abs(now / 1000 - t) > OLD_S) return false
   jobs = (Array.isArray(d.jobs) ? d.jobs : []).flatMap((x: Record<string, unknown> | null): Job[] => {
@@ -74,6 +82,7 @@ function parse(text: string, session: string, now: number): boolean {
       waiting: typeof x.waiting === 'string' ? oneLine(x.waiting).slice(0, 40) : undefined,
     }]
   }).sort((a, b) => a.since - b.since || (a.name < b.name ? -1 : 1))
+  threads = num(d.threads) || undefined
   pc = Object.entries(d.pc && typeof d.pc === 'object' ? d.pc : {}).flatMap(([k, v]) =>
     typeof v === 'number' && Number.isFinite(v) ? [{ name: oneLine(k).slice(0, 16), share: Math.min(1, Math.max(0, v)) }] : [])
   return true
@@ -85,7 +94,13 @@ export async function readJobs($: EngineInterface) {
   isThere = false
   try {
     const root = await claudeFolder($)
-    if (root) isThere = parse(await $.fs.read(`${root}/${FILE}`), await $.session.id(), await $.clock.now())
+    const id = await $.session.id()
+    const at = await $.clock.now()
+    if (root) isThere = parse(await $.fs.read(`${root}/${FILE}`), id, at)
+    if (isThere && (id !== signed.id || at - signed.at >= SIGN_MS)) {
+      signed = { id, at }
+      void $.fs.write(`${root}/${SIGNS}/${id}`, '').catch(() => {}) // without it the writer goes on showing them itself
+    }
   } catch {
     // no file, or one that is just being written
   }
@@ -103,16 +118,21 @@ export async function readJobs($: EngineInterface) {
 // always four cells, so nothing behind it moves
 const percent = (share: number) => `${Math.round(share * 100)}%`.padStart(4)
 
-/** "PC  cpu ███░░░ 48%   gpu ███░░░ 42%", or the numbers alone. */
-function meters(all: typeof pc, hasBars: boolean): Ink[] {
-  return all.flatMap(({ name, share }, i): Ink[] => {
-    const color = share >= 0.85 ? 'red' : share >= 0.6 ? 'yellow' : 'green'
-    const full = Math.round(share * CELLS) || (share >= 0.01 ? 1 : 0)
-    const cells: Ink[] = hasBars ? [{ text: '█'.repeat(full), color }, { text: '░'.repeat(CELLS - full) }].filter((b) => b.text) as Ink[] : []
-    return [{ text: `${i ? '   ' : 'PC  '}${name}${hasBars ? ' ' : ''}` }, ...cells, { text: percent(share), color }]
-  })
+// by the number that is shown: red only where 100 % stands, and only then the bar is full
+const inkOf = (share: number): Ink['color'] => (Math.round(share * 100) >= 100 ? 'red' : Math.round(share * 100) >= 85 ? 'yellow' : 'green')
+function meter(share: number): Ink {
+  const all = CELLS * 8
+  const n = Math.round(share * 100) >= 100 ? all : Math.min(all - 1, Math.round(share * all) || (share > 0 ? 1 : 0))
+  return { text: ('█'.repeat(Math.floor(n / 8)) + (n % 8 ? STEPS[n % 8] : '')).padEnd(CELLS), color: inkOf(share), isBar: true }
 }
-const lengthOf = (all: Ink[]) => all.reduce((n, b) => n + b.text.length, 0)
+
+/** "PC  cpu ██▉    48%   gpu ██▌    42%", or the numbers alone. */
+function meters(all: typeof pc, hasBars: boolean): Ink[] {
+  return all.flatMap(({ name, share }, i): Ink[] => [
+    { text: `${i ? '   ' : 'PC  '}${name}${hasBars ? ' ' : ''}` }, ...(hasBars ? [meter(share)] : []), { text: percent(share), color: inkOf(share) },
+  ])
+}
+export const inkLength = (all: Ink[]) => all.reduce((n, b) => n + b.text.length, 0)
 
 /** "1.3 cores", "1.0 core". */
 function coresOf(n: number | undefined, width = 0): string {
@@ -121,17 +141,29 @@ function coresOf(n: number | undefined, width = 0): string {
 }
 const sum = (own: Job[]) => (own.some((j) => j.cores !== undefined) ? own.reduce((n, j) => n + (j.cores ?? 0), 0) : undefined)
 
-/** The running jobs that are surely an agent's own, for all agents: id -> text. Names and numbers stand under each other. */
-export function agentJobs(): Map<string, string> {
+/**
+ * The running jobs that are surely an agent's own, for all agents, as they are drawn in a wide window and in ever
+ * narrower ones: with bar and cores, without the bar, the name alone. Names, bars and numbers stand under each other.
+ */
+export function agentJobs(): { width: number; of: Map<string, Ink[]> }[] {
   const by = new Map<string, Job[]>()
   for (const j of jobs) {
     const id = j.waiting === undefined ? owners.get(j.key) : ''
     if (id) by.set(id, [...(by.get(id) ?? []), j])
   }
   const rows = [...by].map(([id, own]) => ({ id, name: own[0]!.name + (own.length > 1 ? ` +${own.length - 1}` : ''), cores: sum(own) }))
-  const wide = Math.max(0, ...rows.map((r) => r.name.length))
-  const digits = Math.max(0, ...rows.map((r) => r.cores?.toFixed(1).length ?? 0))
-  return new Map(rows.map((r) => [r.id, `${r.name.padEnd(wide)} ${coresOf(r.cores, digits)}`.trimEnd()]))
+  if (rows.length === 0) return []
+  const wide = Math.max(...rows.map((r) => r.name.length))
+  const digits = Math.max(...rows.map((r) => r.cores?.toFixed(1).length ?? 0))
+  const forms: ((r: (typeof rows)[number]) => Ink[])[] = [
+    (r) => (r.cores === undefined ? [{ text: r.name }] : [{ text: `${r.name.padEnd(wide)} ${coresOf(r.cores, digits)}` }]),
+    (r) => [{ text: r.name }],
+  ]
+  if (threads) forms.unshift((r) => (r.cores === undefined ? [{ text: r.name }] : [{ text: `${r.name.padEnd(wide)} ` }, meter(Math.min(1, r.cores / threads!)), { text: ` ${coresOf(r.cores, digits)}` }]))
+  return forms.map((form) => {
+    const of = new Map(rows.map((r) => [r.id, form(r)]))
+    return { width: Math.max(...[...of.values()].map(inkLength)), of }
+  })
 }
 
 /** The line under the bar: the computer, and this session's jobs that no agent's row shows; empty for none. Narrow: the jobs go first, then the bars. */
@@ -142,13 +174,13 @@ export async function drawnJobs($: EngineInterface, room: number): Promise<Ink[]
   const loose = jobs.filter((j) => j.waiting !== undefined || !drawn.has(owners.get(j.key) ?? ''))
   const pieces = [...loose.filter((j) => j.waiting === undefined).map((j) => `${j.name} ${coresOf(j.cores)}`.trimEnd()), ...loose.filter((j) => j.waiting !== undefined).map((j) => `${j.name} waits ${j.waiting}`.trimEnd())]
   let head = meters(pc, true)
-  if (lengthOf(head) > room) {
+  if (inkLength(head) > room) {
     let n = pc.length
     do head = meters(pc.slice(0, n), false)
-    while (lengthOf(head) > room && --n > 0)
+    while (inkLength(head) > room && --n > 0)
     return head
   }
-  const free = room - lengthOf(head)
+  const free = room - inkLength(head)
   let out = ''
   for (let i = 0; i < pieces.length; i++) {
     const dot = head.length || i ? ' · ' : ''
