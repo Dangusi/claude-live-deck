@@ -1,6 +1,6 @@
 {
-  "name": "live-typing",
-  "description": "Claude Code mod: Claude's work types out live above the prompt",
+  "name": "live-deck",
+  "description": "Claude Code mod: live typing above the prompt and an agent list that shows context, cost and prompt cache",
   "owner": { "name": "Dangis" },
-  "plugins": [{ "name": "live-typing", "source": "./" }]
+  "plugins": [{ "name": "live-deck", "source": "./" }]
 }

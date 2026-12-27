@@ -10,7 +10,7 @@ function engine(on: any, steps: Array<Array<any>>) {
   const clock = mock.clock(on, { now: 1_000_000 })
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
-  on('command.register', () => ({ value: { command: 'live-typing' } }))
+  on('command.register', () => ({ value: { command: 'live-deck' } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('prompt.submit', (_: any, e: any) => e)
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
@@ -32,12 +32,12 @@ function engine(on: any, steps: Array<Array<any>>) {
   return clock
 }
 
-const run = ($: any, args: string) => $.command.run({ command: 'live-typing', args, origin: ORIGIN, presentation: PRES })
+const run = ($: any, args: string) => $.command.run({ command: 'live-deck', args, origin: ORIGIN, presentation: PRES })
 
 // The typing setting the picker ticks now.
 async function modeOf($: any) {
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'Pane', requestId: 'live-typing',
+    plugin: 'live-deck', surface: 'terminal', component: 'Pane', requestId: 'live-deck',
     props: { title: 'Live typing', isFocused: false, bodyColumns: 80, placement: 'inline', scroll: { offset: 0, bodyRows: 13 }, view: {} },
   })
   const ticked = (await ui.findAll({ type: 'Button' })).find((b: any) => String(b.key).startsWith('typing:') && String(b.text).endsWith('✔'))
@@ -48,7 +48,7 @@ async function modeOf($: any) {
 // What the band above the prompt shows (null when the plugin passes to the engine).
 async function band($: any) {
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
+    plugin: 'live-deck', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
     props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 100, scroll: { offset: 0, bodyRows: 29 }, view: {} },
   })
   const texts = await ui.findAll({ type: 'Text' })
@@ -152,7 +152,7 @@ test('a Write streamed in small pieces types its file name and code into the car
   for (let i = 0; i < pieces.length + 1; i++) await s.next()
   await waitOut(clock, 1000)
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
+    plugin: 'live-deck', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
     props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 30, bodyColumns: 100, scroll: { offset: 0, bodyRows: 29 }, view: {} },
   })
   const code = await ui.find({ type: 'Code' })

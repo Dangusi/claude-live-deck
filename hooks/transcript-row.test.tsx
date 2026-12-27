@@ -10,7 +10,7 @@ function engine(on: any, steps: Array<Array<any>>) {
   const clock: any = mock.clock(on, { now: 1_000_000 })
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
-  on('command.register', () => ({ value: { command: 'live-typing' } }))
+  on('command.register', () => ({ value: { command: 'live-deck' } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('prompt.submit', (_: any, e: any) => e)
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
@@ -37,7 +37,7 @@ function engine(on: any, steps: Array<Array<any>>) {
 
 async function band($: any) {
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'AbovePrompt', requestId: 'band', viewport: FULL,
+    plugin: 'live-deck', surface: 'terminal', component: 'AbovePrompt', requestId: 'band', viewport: FULL,
     props: { hasSurvey: false, isWorking: true, maxRows: 18, bodyColumns: 95, scroll: { offset: 0, bodyRows: 17 }, view: {} },
   })
   const texts = (await ui.findAll({ type: 'Text' })).map((t: any) => String(t.text))
@@ -49,8 +49,8 @@ async function band($: any) {
 // What the row draws: '' when it draws nothing, else its Markdown text, or '(bullet)' for a bullet alone.
 async function row($: any, id: string, onScreen: any = { first: 0, last: 3, of: 4 }) {
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'Placed', requestId: 'row-' + id, viewport: FULL,
-    props: { id, plugin: 'live-typing', onScreen },
+    plugin: 'live-deck', surface: 'terminal', component: 'Placed', requestId: 'row-' + id, viewport: FULL,
+    props: { id, plugin: 'live-deck', onScreen },
   })
   const md = await ui.find({ type: 'Markdown' })
   const texts = (await ui.findAll({ type: 'Text' })).map((t: any) => String(t.text))
@@ -61,7 +61,7 @@ async function row($: any, id: string, onScreen: any = { first: 0, last: 3, of: 
 
 async function message($: any, text: string, requestId = 'm1', onScreen: any = { first: 0, last: 3, of: 4 }) {
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'AssistantMessage', requestId, viewport: FULL,
+    plugin: 'live-deck', surface: 'terminal', component: 'AssistantMessage', requestId, viewport: FULL,
     props: { text, isFirstOfReply: true, onScreen },
   })
   const t = await ui.find({ type: 'Text' })

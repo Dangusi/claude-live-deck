@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-// `/live-typing`: the picker, the short forms, what is remembered across sessions.
+// `/live-deck`: the picker, the short forms, what is remembered across sessions.
 
 const PRES = { isFullscreen: false, columns: 100 } as any
 const ORIGIN = { kind: 'composer' } as any
@@ -53,10 +53,10 @@ function engine(on: any, saved: Record<string, unknown> = {}, placed = true, ste
 }
 
 const start = ($: any) => $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-const run = ($: any, args: string) => $.command.run({ command: 'live-typing', args, origin: ORIGIN, presentation: PRES })
+const run = ($: any, args: string) => $.command.run({ command: 'live-deck', args, origin: ORIGIN, presentation: PRES })
 
 const PANE = (surface: string, bodyColumns = 80) => ({
-  plugin: 'live-typing', surface, component: 'Pane', requestId: 'live-typing',
+  plugin: 'live-deck', surface, component: 'Pane', requestId: 'live-deck',
   props: { title: 'Live typing', isFocused: true, bodyColumns, placement: 'inline', scroll: { offset: 0, bodyRows: 13 }, view: {} },
 })
 
@@ -77,7 +77,7 @@ async function current($: any) {
 
 async function band($: any) {
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
+    plugin: 'live-deck', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
     props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 100, scroll: { offset: 0, bodyRows: 29 }, view: {} },
   })
   const texts = await ui.findAll({ type: 'Text' })
@@ -95,14 +95,14 @@ const AGENT_STEP = [
   { kind: 'stop', stopReason: 'end_turn', usage: null },
 ]
 
-test('/live-typing alone opens the picker as a small keyboard dialog', async ($, on) => {
+test('/live-deck alone opens the picker as a small keyboard dialog', async ($, on) => {
   engine(on)
   await start($)
   const r = await run($, '')
   expect(r.text).toBe(undefined) // the picker is the answer; no transcript line
   expect(opened).toHaveLength(1)
-  expect(opened[0]).toMatchObject({ id: 'live-typing', focus: true, closeOnEscape: true })
-  expect(await options($)).toEqual(['typing:on=On ✔', 'typing:demo=Demo', 'typing:off=Off', 'agents:full=Full', 'agents:brief=Brief', 'agents:off=Off ✔', 'snow:on=On ✔', 'snow:off=Off'])
+  expect(opened[0]).toMatchObject({ id: 'live-deck', focus: true, closeOnEscape: true })
+  expect(await options($)).toEqual(['typing:on=On ✔', 'typing:demo=Demo', 'typing:off=Off', 'agents:full=Full', 'agents:brief=Brief', 'agents:off=Off ✔', 'list:on=On ✔', 'list:off=Off', 'snow:on=On ✔', 'snow:off=Off'])
 })
 
 test('the picker: Enter on an option switches it, the ✔ moves, and on/off and agents are remembered', async ($, on) => {
@@ -114,7 +114,7 @@ test('the picker: Enter on an option switches it, the ✔ moves, and on/off and 
   await ui.press({ key: 'agents:brief' })
   const now = (await ui.findAll({ type: 'Button' })).map((b: any) => b.text)
   await ui.unmount()
-  expect(now).toEqual(['On', 'Demo', 'Off ✔', 'Full', 'Brief ✔', 'Off', 'On ✔', 'Off'])
+  expect(now).toEqual(['On', 'Demo', 'Off ✔', 'Full', 'Brief ✔', 'Off', 'On ✔', 'Off', 'On ✔', 'Off'])
   expect(store.typing).toBe('off')
   expect(store.agentsMain).toBe('brief')
 })
@@ -123,7 +123,7 @@ test('the picker says what each choice does, and the highlighted one gets the �
   engine(on)
   await start($)
   await run($, '')
-  await $.ui.focus({ component: 'Pane', requestId: 'live-typing', plugin: 'live-typing', element: 'agents:brief', origin: { kind: 'person' } } as any)
+  await $.ui.focus({ component: 'Pane', requestId: 'live-deck', plugin: 'live-deck', element: 'agents:brief', origin: { kind: 'person' } } as any)
   const ui = await $.ui.mount(PANE('terminal') as any)
   const row = await ui.find({ key: 'row:agents:brief' })
   const other = await ui.find({ key: 'row:typing:on' })
@@ -137,7 +137,7 @@ test('the picker says what each choice does, and the highlighted one gets the �
   expect(texts).toContain('↑↓ move · Enter choose · Esc close')
 })
 
-test('/live-typing agents opens the picker on the agents setting', async ($, on) => {
+test('/live-deck agents opens the picker on the agents setting', async ($, on) => {
   engine(on)
   await start($)
   await run($, 'agents')
@@ -154,13 +154,13 @@ for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     await start($)
     for (const cols of [24, 40, 120]) {
       const ui = await $.ui.mount(PANE(surface, cols) as any)
-      expect(await ui.findAll({ type: 'Button' })).toHaveLength(8)
+      expect(await ui.findAll({ type: 'Button' })).toHaveLength(10)
       await ui.unmount()
     }
   })
 }
 
-test('where no pane can show (a headless run), /live-typing answers with the settings in one line', async ($, on) => {
+test('where no pane can show (a headless run), /live-deck answers with the settings in one line', async ($, on) => {
   engine(on, {}, false)
   await start($)
   const r = await run($, '')
@@ -202,7 +202,7 @@ test('unknown words answer with one line of usage and change nothing', async ($,
   for (const args of ['banana', 'agents maybe', 'help me please', 'constructor', 'agents toString', '__proto__']) {
     const r = await run($, args)
     expect(r.text).toContain('Unknown option')
-    expect(r.text).toContain('/live-typing on | off | demo')
+    expect(r.text).toContain('/live-deck on | off | demo')
     expect(r.text).not.toContain('\n')
   }
   expect(opened).toHaveLength(0)
@@ -213,7 +213,7 @@ test('unknown words answer with one line of usage and change nothing', async ($,
 test('the command shows its options as a dim hint after its name', async ($, on) => {
   engine(on)
   await start($)
-  expect(registered.name).toBe('live-typing')
+  expect(registered.name).toBe('live-deck')
   expect(registered.argumentHint).toContain('on|off|demo')
   expect(registered.argumentHint).toContain('agents full|brief|off')
 })
@@ -253,7 +253,7 @@ test('a fresh store: typing on, agents off in the main view (their own view stil
   await clock.advance(60)
   expect(await band($)).toBe(null)
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
+    plugin: 'live-deck', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
     props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 30, bodyColumns: 100, scroll: { offset: 0, bodyRows: 29 }, view: { agentId: 'a1' } },
   })
   expect((await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join(' ')).toContain('Reading')

@@ -6,7 +6,7 @@ import type { Band, BlockView, RunRow } from '../types'
 
 const props = (maxRows: number, bodyColumns: number) =>
   ({
-    plugin: 'live-typing',
+    plugin: 'live-deck',
     component: 'AbovePrompt',
     requestId: 'above',
     surface: 'terminal',
@@ -56,8 +56,8 @@ const inner = (tree: any) => (tree.children ?? tree.props?.children)[0]
 // The band is asked once for each plugin that hooks it and stacks their rows (AbovePromptList); the test's
 // own ENGINE hook is one of them. This is the mod's row: exactly one, stamped with its name.
 function ownRow(drawn: any): any {
-  if (drawn?.part?.plugin === 'live-typing') return drawn
-  const mine = (drawn?.children ?? []).filter((row: any) => row?.part?.plugin === 'live-typing')
+  if (drawn?.part?.plugin === 'live-deck') return drawn
+  const mine = (drawn?.children ?? []).filter((row: any) => row?.part?.plugin === 'live-deck')
   expect(mine).toHaveLength(1)
   return mine[0]
 }

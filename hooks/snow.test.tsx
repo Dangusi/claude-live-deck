@@ -53,14 +53,14 @@ function engine(on: any, saved: Record<string, unknown> = {}, placed = true, ste
 }
 
 const start = ($: any) => $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-const run = ($: any, args: string) => $.command.run({ command: 'live-typing', args, origin: ORIGIN, presentation: PRES })
+const run = ($: any, args: string) => $.command.run({ command: 'live-deck', args, origin: ORIGIN, presentation: PRES })
 
 
 import { newSnow, snowCells, stepSnow } from './snow.js'
 
-const LAYER = { plugin: 'live-typing', surface: 'terminal', component: 'Underlay', requestId: 'site:underlay', props: { columns: 100, rows: 40, isWorking: false, view: {} } }
+const LAYER = { plugin: 'live-deck', surface: 'terminal', component: 'Underlay', requestId: 'site:underlay', props: { columns: 100, rows: 40, isWorking: false, view: {} } }
 const BAND = {
-  plugin: 'live-typing', surface: 'terminal', component: 'AbovePrompt', requestId: 'abovePrompt',
+  plugin: 'live-deck', surface: 'terminal', component: 'AbovePrompt', requestId: 'abovePrompt',
   props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 40, bodyColumns: 100, scroll: { offset: 0, bodyRows: 10 }, view: {} },
 }
 const falls = async ($: any, site: any = LAYER) => {
@@ -77,7 +77,7 @@ test('it falls by default, behind the whole window, and leaves the band above th
   expect(await falls($, BAND)).toBe(false)
 })
 
-test('/live-typing snow off stops it and is remembered; on brings it back; a wrong word changes nothing', async ($, on) => {
+test('/live-deck snow off stops it and is remembered; on brings it back; a wrong word changes nothing', async ($, on) => {
   engine(on)
   await start($)
   expect((await run($, 'snow off')).text).toBe('Snow: off.')

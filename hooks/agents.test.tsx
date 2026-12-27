@@ -17,7 +17,7 @@ function engine(on: any, steps: Array<Array<any>>, saved: Record<string, unknown
     return { value: undefined }
   })
   const clock = mock.clock(on, { now: 1_000_000 })
-  on('command.register', () => ({ value: { command: 'live-typing' } }))
+  on('command.register', () => ({ value: { command: 'live-deck' } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('prompt.submit', (_: any, e: any) => e)
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
@@ -39,7 +39,7 @@ function engine(on: any, steps: Array<Array<any>>, saved: Record<string, unknown
 // What the band above the prompt shows (null when the plugin passes to the engine).
 async function band($: any, view: { agentId?: string } = {}, press?: string) {
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
+    plugin: 'live-deck', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
     props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: 100, scroll: { offset: 0, bodyRows: 29 }, view },
   })
   if (press) await ui.press({ key: press })
@@ -49,7 +49,7 @@ async function band($: any, view: { agentId?: string } = {}, press?: string) {
   return out === 'ENGINE' ? null : out
 }
 
-const run = ($: any, args: string) => $.command.run({ command: 'live-typing', args, origin: ORIGIN, presentation: PRES })
+const run = ($: any, args: string) => $.command.run({ command: 'live-deck', args, origin: ORIGIN, presentation: PRES })
 
 const AGENT_STEP = [
   { kind: 'text', index: 0, text: 'Reading the login handler now.' },
@@ -135,7 +135,7 @@ test('demo never makes an agent wait, and an agent ending keeps demo on', async 
 // The picker's options as drawn, "On ✔ | Demo | Off | Full | ...".
 async function pickerButtons($: any) {
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'Pane', requestId: 'live-typing',
+    plugin: 'live-deck', surface: 'terminal', component: 'Pane', requestId: 'live-deck',
     props: { title: 'Live typing', isFocused: true, bodyColumns: 80, placement: 'inline', scroll: { offset: 0, bodyRows: 13 }, view: {} },
   })
   const buttons = await ui.findAll({ type: 'Button' })

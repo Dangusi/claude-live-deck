@@ -15,7 +15,7 @@ function engine(on: any, steps: Array<Array<any>>, opts: Opts = {}) {
   const clock: any = mock.clock(on, { now: 1_000_000 })
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
-  on('command.register', () => ({ value: { command: 'live-typing' } }))
+  on('command.register', () => ({ value: { command: 'live-deck' } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('prompt.submit', (_: any, e: any) => e)
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
@@ -44,7 +44,7 @@ function engine(on: any, steps: Array<Array<any>>, opts: Opts = {}) {
 // The band above the prompt, drawn in the fullscreen layout (which is how the mod learns the layout).
 async function band($: any, fullscreen = true) {
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
+    plugin: 'live-deck', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
     ...(fullscreen ? { viewport: FULL } : {}),
     props: { hasSurvey: false, isWorking: true, maxRows: 18, bodyColumns: 95, scroll: { offset: 0, bodyRows: 17 }, view: {} },
   })
@@ -57,8 +57,8 @@ async function band($: any, fullscreen = true) {
 // What the reply's own transcript row shows ('' when it draws nothing).
 async function row($: any, id: string, onScreen: any = { first: 0, last: 3, of: 4 }, surface = 'terminal') {
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface, component: 'Placed', requestId: 'row-' + id, viewport: FULL,
-    props: { id, plugin: 'live-typing', onScreen },
+    plugin: 'live-deck', surface, component: 'Placed', requestId: 'row-' + id, viewport: FULL,
+    props: { id, plugin: 'live-deck', onScreen },
   })
   const md = await ui.find({ type: 'Markdown' })
   await ui.unmount()
@@ -68,7 +68,7 @@ async function row($: any, id: string, onScreen: any = { first: 0, last: 3, of: 
 // What the landed message shows ('' for nothing, else its text as drawn).
 async function message($: any, text: string, requestId = 'm1') {
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'AssistantMessage', requestId, viewport: FULL,
+    plugin: 'live-deck', surface: 'terminal', component: 'AssistantMessage', requestId, viewport: FULL,
     props: { text, isFirstOfReply: true },
   })
   const t = await ui.find({ type: 'Text' })
@@ -188,7 +188,7 @@ test('fullscreen: typing switched off mid-reply empties the row; the message sho
   await it.next()
   await clock.advance(200)
   expect(await row($, places[0]!)).not.toBe('')
-  await $.command.run({ command: 'live-typing', args: 'off', origin: ORIGIN, presentation: PRES })
+  await $.command.run({ command: 'live-deck', args: 'off', origin: ORIGIN, presentation: PRES })
   await clock.advance(100)
   expect(await row($, places[0]!)).toBe('')
   expect(await message($, REPLY.slice(0, 160))).toBe(REPLY.slice(0, 160))
@@ -215,7 +215,7 @@ const SAY_THEN_RUN = [
 test('fullscreen demo: the reply types in its row at the calm pace and the tool still waits for it', SLOW, async ($, on) => {
   const { clock, places } = engine(on, [SAY_THEN_RUN])
   await start($)
-  await $.command.run({ command: 'live-typing', args: 'demo', origin: ORIGIN, presentation: PRES })
+  await $.command.run({ command: 'live-deck', args: 'demo', origin: ORIGIN, presentation: PRES })
   await $.turn.start({ text: 'go', turnId: 'main' })
   for await (const _ of $.turn.step({ turnId: 'main', index: 0, model: 'm', messageCount: 1 })) {
   }

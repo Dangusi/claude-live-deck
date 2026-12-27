@@ -17,7 +17,7 @@ function engine(on: any, steps: Array<Array<any>>, saved: Record<string, unknown
     return { value: undefined }
   })
   const clock = mock.clock(on, { now: 1_000_000 })
-  on('command.register', () => ({ value: { command: 'live-typing' } }))
+  on('command.register', () => ({ value: { command: 'live-deck' } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('prompt.submit', (_: any, e: any) => e)
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
@@ -43,7 +43,7 @@ function engine(on: any, steps: Array<Array<any>>, saved: Record<string, unknown
 
 async function band($: any, view: { agentId?: string } = {}, cols = 100, surface = 'terminal') {
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface, component: 'AbovePrompt', requestId: 'band',
+    plugin: 'live-deck', surface, component: 'AbovePrompt', requestId: 'band',
     props: { hasSurvey: false, isWorking: false, maxRows: 30, bodyColumns: cols, scroll: { offset: 0, bodyRows: 29 }, view },
   })
   const texts = await ui.findAll({ type: 'Text' })
@@ -67,7 +67,7 @@ const FULL = { agentsMain: 'full' }
 test('off: a helper agent that starts and finishes shows nothing at all', async ($, on) => {
   const clock = engine(on, [], FULL)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  await $.command.run({ command: 'live-typing', args: 'off', origin: ORIGIN, presentation: PRES })
+  await $.command.run({ command: 'live-deck', args: 'off', origin: ORIGIN, presentation: PRES })
   await $.turn.start({ text: 'build', turnId: 'sub', agentId: 'a1' })
   await $.tool.call({ tool: 'Bash', command: 'ls', agentId: 'a1' } as any)
   await $.turn.complete({ turnId: 'sub', agentId: 'a1', reason: 'answer', answer: 'done', durationMs: 5, isAborted: false } as any)
@@ -86,7 +86,7 @@ const JP = 'これはライブタイピングのテストです。日本語の�
 
 async function mainRows($: any, cols: number) {
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
+    plugin: 'live-deck', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
     props: { hasSurvey: false, isWorking: true, maxRows: 40, bodyColumns: cols, scroll: { offset: 0, bodyRows: 39 }, view: {} },
   })
   const all = (await ui.findAll({ type: 'Text' })).map((t: any) => String(t.text))
@@ -145,7 +145,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
 test('agents brief: a new agent is announced even before its first chunk streams', async ($, on) => {
   const clock = engine(on, [])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  await $.command.run({ command: 'live-typing', args: 'agents brief', origin: ORIGIN, presentation: PRES })
+  await $.command.run({ command: 'live-deck', args: 'agents brief', origin: ORIGIN, presentation: PRES })
   await $.turn.start({ text: 'build', turnId: 'sub', agentId: 'a1' })
   await clock.advance(1000) // the agent's model is still working on its first token
   expect((await band($)) ?? '').toContain('started')

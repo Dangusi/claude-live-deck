@@ -17,7 +17,10 @@ export type Mode = 'on' | 'demo' | 'off'
 export type AgentsMain = 'full' | 'brief' | 'off'
 
 /** Which setting the picker's focus starts on. */
-export type PickerGroup = 'typing' | 'agents' | 'snow'
+export type PickerGroup = 'typing' | 'agents' | 'list' | 'snow'
+
+/** What the agent list shows its prices in. */
+export type Money = 'usd' | 'eur'
 
 /** A tool call's state, as a row or as a code card's header. */
 export type RunRow = {
@@ -90,7 +93,7 @@ export type Band = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'live-typing': {
+    'live-deck': {
       /**
        * Bumped every frame while a reply types in the transcript (its own row, or the message it handed over to)
        * or the band opens/closes; readers redraw.
@@ -104,6 +107,9 @@ declare module 'claude-code' {
       mode: Mode
       /** Snow over the whole window, behind the text (terminal, fullscreen layout; remembered). */
       snow: boolean
+      /** The agent list under the prompt drawn by this mod (terminal; remembered). */
+      list: boolean
+      money: Money
       /** The picker option the keyboard is on (`typing:on`, `agents:brief`, ...), '' for none. */
       pickerFocus: string
       /** Which setting the picker's focus starts on when it opens. */

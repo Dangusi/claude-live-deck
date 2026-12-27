@@ -1,12 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { AgentsMain, Band, BlockView, Mode, PickerGroup, RunRow } from '../types'
+import type { AgentsMain, Band, BlockView, Mode, Money, PickerGroup, RunRow } from '../types'
+import { REDRAW_MS, registerAgentList } from './agentlist.js'
 import { newSnow, SNOW_MS, snowCells, stepSnow } from './snow.js'
 import type { Snow } from './snow.js'
 
-// Live typing. `/live-typing` opens a small picker; `/live-typing on | off | demo` and
-// `/live-typing agents full | brief | off` switch directly.
+// Live deck (called live-typing until 1.5.1; that command still works). `/live-deck` opens a small picker; `/live-deck on | off | demo` and
+// `/live-deck agents full | brief | off` switch directly.
 // - on (default): a band above the prompt shows what Claude is doing, fed by the real stream:
 //   thinking, reply text, commands and code as they are written (typed out letter by letter),
 //   then each tool while it runs (blinking marker + timer) and the last lines of a command's output.
@@ -26,21 +27,26 @@ import type { Snow } from './snow.js'
 // brief = just a name row when an agent starts or finishes; off = nothing. ▾ hide / ▸ show next to an
 // agent's name switches between full and brief.
 // Snow (terminal, fullscreen layout; on by default, remembered): falls over the whole window, behind the text.
+// Agent list (terminal; on by default, remembered): the rows under the prompt, in agentlist.tsx.
 
-const tick = atom({ plugin: 'live-typing', key: 'tick' } as const, 0)
-const band = atom({ plugin: 'live-typing', key: 'band' } as const, null)
-const agentBands = atom({ plugin: 'live-typing', key: 'agents' } as const, {})
-const agentsMain = atom({ plugin: 'live-typing', key: 'agentsMain' } as const, 'off')
-const mode = atom({ plugin: 'live-typing', key: 'mode' } as const, 'on')
-const snowOn = atom({ plugin: 'live-typing', key: 'snow' } as const, true)
-const pickerFocus = atom({ plugin: 'live-typing', key: 'pickerFocus' } as const, '')
-const pickerStart = atom({ plugin: 'live-typing', key: 'pickerStart' } as const, 'typing')
+const tick = atom({ plugin: 'live-deck', key: 'tick' } as const, 0)
+const band = atom({ plugin: 'live-deck', key: 'band' } as const, null)
+const agentBands = atom({ plugin: 'live-deck', key: 'agents' } as const, {})
+const agentsMain = atom({ plugin: 'live-deck', key: 'agentsMain' } as const, 'off')
+const mode = atom({ plugin: 'live-deck', key: 'mode' } as const, 'on')
+const snowOn = atom({ plugin: 'live-deck', key: 'snow' } as const, true)
+const listOn = atom({ plugin: 'live-deck', key: 'list' } as const, true)
+const money = atom({ plugin: 'live-deck', key: 'money' } as const, 'usd')
+const pickerFocus = atom({ plugin: 'live-deck', key: 'pickerFocus' } as const, '')
+const pickerStart = atom({ plugin: 'live-deck', key: 'pickerStart' } as const, 'typing')
 const AGENTS_STORE_KEY = 'agentsMain'
 const TYPING_STORE_KEY = 'typing'
 const SNOW_STORE_KEY = 'snow'
+const LIST_STORE_KEY = 'list'
+const MONEY_STORE_KEY = 'money'
 const SNOW_SITE = 'site:underlay' // where the engine draws the layer behind the interface
-const PICKER = 'live-typing' // the picker pane's id
-const PICKER_ROWS = 17
+const PICKER = 'live-deck' // the picker pane's id
+const PICKER_ROWS = 21
 const LABEL_CELLS = 9 // the picker's label column: "Brief ✔" and a gap
 const AGENT_TOOLS = new Set(['Agent', 'Task']) // the tool that starts a helper agent (Task: its older name)
 
@@ -62,12 +68,17 @@ const SNOW_OPTIONS = [
   { value: true, label: 'On', what: 'falls over the whole window, behind the text (fullscreen)' },
   { value: false, label: 'Off', what: 'no snow' },
 ]
+const LIST_OPTIONS = [
+  { value: true, label: 'On', what: 'model, context, cost and cache on each row; red = cache ran out' },
+  { value: false, label: 'Off', what: "Claude Code's own rows" },
+]
+const MONEY_WORDS: Record<string, Money> = { usd: 'usd', dollar: 'usd', eur: 'eur', euro: 'eur' }
 // A word's meaning in one of the tables above (own keys only: `constructor` is no setting).
 const wordOf = <T,>(table: Record<string, T>, w: unknown): T | undefined =>
   typeof w === 'string' && Object.prototype.hasOwnProperty.call(table, w) ? table[w] : undefined
 const whatOf = <T extends string>(list: { value: T; what: string }[], v: T) => list.find((o) => o.value === v)?.what ?? ''
 const USAGE =
-  'Use /live-typing on | off | demo, /live-typing agents full | brief | off, or /live-typing snow on | off; /live-typing alone opens the picker.'
+  'Use /live-deck on | off | demo, /live-deck agents full | brief | off, /live-deck list on | off | usd | eur, or /live-deck snow on | off; /live-deck alone opens the picker.'
 
 async function setAgentsMain($: EngineInterface, v: AgentsMain) {
   await update($, agentsMain, () => v)
@@ -82,6 +93,26 @@ async function setSnow($: EngineInterface, v: boolean) {
   await update($, snowOn, () => v)
   try {
     await $.store.set(SNOW_STORE_KEY, v)
+  } catch {
+    // kept for this session only
+  }
+}
+
+async function setList($: EngineInterface, v: boolean) {
+  await update($, listOn, () => v)
+  $.ui.invalidate('ui.render')
+  try {
+    await $.store.set(LIST_STORE_KEY, v)
+  } catch {
+    // kept for this session only
+  }
+}
+
+async function setMoney($: EngineInterface, v: Money) {
+  await update($, money, () => v)
+  $.ui.invalidate('ui.render')
+  try {
+    await $.store.set(MONEY_STORE_KEY, v)
   } catch {
     // kept for this session only
   }
@@ -135,7 +166,7 @@ async function setTyping($: EngineInterface, chosen: Mode) {
 }
 
 async function statusLine($: EngineInterface) {
-  return `Live typing: ${await read($, mode)} · agents in the main view: ${await read($, agentsMain)} · snow: ${(await read($, snowOn)) ? 'on' : 'off'}. ${USAGE}`
+  return `Live typing: ${await read($, mode)} · agents in the main view: ${await read($, agentsMain)} · agent list: ${(await read($, listOn)) ? 'on' : 'off'} · snow: ${(await read($, snowOn)) ? 'on' : 'off'}. ${USAGE}`
 }
 
 // The picker: a small dialog above the prompt (arrows + Enter, Esc closes). Where no pane can be shown
@@ -144,7 +175,7 @@ async function openPicker($: EngineInterface, at: PickerGroup): Promise<{ text?:
   try {
     await update($, pickerStart, () => at)
     await update($, pickerFocus, () => '')
-    const opened = await $.ui.open({ id: PICKER, title: 'Live typing', focus: true, closeOnEscape: true, rows: PICKER_ROWS })
+    const opened = await $.ui.open({ id: PICKER, title: 'Live deck', focus: true, closeOnEscape: true, rows: PICKER_ROWS })
     if (opened.isPlaced) return {}
     void $.ui.close({ id: PICKER }).catch(() => {})
   } catch {
@@ -850,7 +881,9 @@ async function placeRow($: EngineInterface, b: Block) {
   }
 }
 
-export const register: Register = (on) => {
+export const register: Register = (on, options) => {
+  registerAgentList(on, options)
+
   on('session.start', async ($, e, next) => {
     // Also runs on a reload, which starts this module's state over: drop a band the old code left mid-typing.
     await update($, band, () => null)
@@ -873,6 +906,15 @@ export const register: Register = (on) => {
     } catch {
       // nothing saved
     }
+    // The agent list: on unless it was turned off; its prices in dollars unless euros were chosen.
+    try {
+      const saved = await $.store.get(LIST_STORE_KEY)
+      await update($, listOn, () => saved !== false)
+      const paid = await $.store.get(MONEY_STORE_KEY)
+      await update($, money, () => (paid === 'eur' ? 'eur' : 'usd'))
+    } catch {
+      // nothing saved
+    }
     // Typing: on or off as last chosen (on for anyone who never chose); a demo still running across a
     // reload stays. An older version kept `live` in this session's state: that is `on`.
     let savedTyping: unknown
@@ -887,10 +929,12 @@ export const register: Register = (on) => {
     if (now !== m) await update($, mode, () => now)
     pace = now === 'demo' ? PACES.demo : PACES.live
     demoUsed = now === 'demo' // a reload mid-demo (module variables start over): the demo still ends after this reply
+    $.clock.every(REDRAW_MS, () => $.ui.invalidate('ui.render'))
+    await $.command.register({ name: 'live-typing', description: 'The old name of /live-deck', isHidden: true, immediate: true })
     await $.command.register({
-      name: 'live-typing',
-      description: 'Live typing above the prompt: no argument opens the settings picker',
-      argumentHint: '[on|off|demo], [agents full|brief|off] or [snow on|off]',
+      name: 'live-deck',
+      description: 'Live typing, the agent list and the snow: no argument opens the settings picker',
+      argumentHint: '[on|off|demo], [agents full|brief|off], [list on|off|usd|eur] or [snow on|off]',
       immediate: true, // switching off (or on) works in the middle of a long reply too
     })
     return next(e)
@@ -983,9 +1027,9 @@ export const register: Register = (on) => {
     return next(e)
   })
 
-  // `/live-typing` opens the picker; `/live-typing on | off | demo` and `/live-typing agents full | brief | off`
+  // `/live-deck` opens the picker; `/live-deck on | off | demo` and `/live-deck agents full | brief | off`
   // switch directly. Anything else answers with one line of usage.
-  on('command.run', { command: 'live-typing' }, async ($, e) => {
+  on('command.run', { command: ['live-deck', 'live-typing'] }, async ($, e) => {
     const words = e.args.trim().toLowerCase().split(/\s+/).filter(Boolean)
     const first = words[0] ?? '' // "demo please" counts as "demo"
     const unknown = (w: string) => ({ text: `Unknown option "${oneLine(w, 24)}". ${USAGE}` })
@@ -1004,6 +1048,19 @@ export const register: Register = (on) => {
       if (v === undefined) return unknown(want)
       await setSnow($, v)
       return { text: `Snow: ${v ? 'on' : 'off'}.` }
+    }
+    if (first === 'list') {
+      const want = words[1] ?? ''
+      if (!want) return openPicker($, 'list')
+      const paid = wordOf(MONEY_WORDS, want)
+      if (paid) {
+        await setMoney($, paid)
+        return { text: `Agent list: prices in ${paid === 'eur' ? 'euros (a fixed, rough rate)' : 'dollars'}.` }
+      }
+      const v = wordOf(SNOW_WORDS, want)
+      if (v === undefined) return unknown(want)
+      await setList($, v)
+      return { text: `Agent list: ${v ? 'on' : 'off'}.` }
     }
     if (!first) return openPicker($, 'typing')
     const chosen = wordOf(TYPING_WORDS, first)
@@ -1030,6 +1087,7 @@ export const register: Register = (on) => {
     const typing = await read($, mode)
     const shows = await read($, agentsMain)
     const snows = await read($, snowOn)
+    const lists = await read($, listOn)
     const focus = e.props.isFocused ? await read($, pickerFocus) : ''
     const start = await read($, pickerStart)
     const option = (group: PickerGroup, value: string, label: string, what: string, current: boolean, pick: () => Promise<void>) => {
@@ -1061,13 +1119,16 @@ export const register: Register = (on) => {
     }
     return (
       <Box flexDirection="column">
-        <Text weight="bold">Live typing</Text>
+        <Text weight="bold">Live deck</Text>
         <Box height={1} />
         <Text>Typing</Text>
         {TYPING_OPTIONS.map((o) => option('typing', o.value, o.label, o.what, typing === o.value, () => setTyping($, o.value)))}
         <Box height={1} />
         <Text>Agents in the main view</Text>
         {AGENTS_OPTIONS.map((o) => option('agents', o.value, o.label, o.what, shows === o.value, () => setAgentsMain($, o.value)))}
+        <Box height={1} />
+        <Text>Agent list</Text>
+        {LIST_OPTIONS.map((o) => option('list', o.label.toLowerCase(), o.label, o.what, lists === o.value, () => setList($, o.value)))}
         <Box height={1} />
         <Text>Snow</Text>
         {SNOW_OPTIONS.map((o) => option('snow', o.label.toLowerCase(), o.label, o.what, snows === o.value, () => setSnow($, o.value)))}
@@ -1353,7 +1414,7 @@ export const register: Register = (on) => {
   // (a blank row, the ● bullet, the markdown), so the message that lands under it can take its place unseen.
   on('ui.render', { component: 'Placed' }, async ($, e, next) => {
     try {
-      if (e.props.plugin !== 'live-typing' || e.surface !== 'terminal') return next(e)
+      if (e.props.plugin !== 'live-deck' || e.surface !== 'terminal') return next(e)
       const b = rowBlocks.get(e.props.id)
       if (!b || b.cleared || b.gone) return next(e) // done, or from before a reload: nothing
       const t = (await read($, tick)) ?? 0 // redraw on every frame while it types

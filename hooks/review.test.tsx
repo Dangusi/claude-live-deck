@@ -18,7 +18,7 @@ function engine(on: any, steps: Array<Array<any>>, saved: Record<string, unknown
     return { value: undefined }
   })
   const clock: any = mock.clock(on, { now: 1_000_000 })
-  on('command.register', () => ({ value: { command: 'live-typing' } }))
+  on('command.register', () => ({ value: { command: 'live-deck' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.close', () => ({ value: undefined }))
   on('ui.focus', { plugin: '*' }, () => ({})) // the elements are the mod's: a hook naming no plugin hears only its own
@@ -44,15 +44,15 @@ function engine(on: any, steps: Array<Array<any>>, saved: Record<string, unknown
 }
 
 const start = ($: any) => $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-const run = ($: any, args: string) => $.command.run({ command: 'live-typing', args, origin: ORIGIN, presentation: PRES })
+const run = ($: any, args: string) => $.command.run({ command: 'live-deck', args, origin: ORIGIN, presentation: PRES })
 const PANE = {
-  plugin: 'live-typing', surface: 'terminal', component: 'Pane', requestId: 'live-typing',
+  plugin: 'live-deck', surface: 'terminal', component: 'Pane', requestId: 'live-deck',
   props: { title: 'Live typing', isFocused: true, bodyColumns: 80, placement: 'inline', scroll: { offset: 0, bodyRows: 13 }, view: {} },
 } as any
 
 async function band($: any, cols = 100) {
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
+    plugin: 'live-deck', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
     props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 40, bodyColumns: cols, scroll: { offset: 0, bodyRows: 39 }, view: {} },
   })
   const texts = (await ui.findAll({ type: 'Text' })).map((t: any) => String(t.text))
@@ -93,7 +93,7 @@ test('demo goes back to on after its reply even while a helper agent is still ru
   expect(await typingNow($)).toBe('on')
 })
 
-// 2. `/live-typing` is immediate now, and the picker autofocuses the ticked option. Re-picking it (Enter), or
+// 2. `/live-deck` is immediate now, and the picker autofocuses the ticked option. Re-picking it (Enter), or
 //    on <-> demo, mid-reply calls clearAll(), which drops the block being streamed from the queue while the
 //    step keeps appending to it: the rest of that reply never shows in the band.
 const LONG = [
@@ -151,7 +151,7 @@ test('a reply with ✅ and 🚀 fits the band: no row wider than the window', as
   for (let t = 0; t < 3000; t += 100) await clock.advance(100)
   const cols = 60
   const ui = await $.ui.mount({
-    plugin: 'live-typing', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
+    plugin: 'live-deck', surface: 'terminal', component: 'AbovePrompt', requestId: 'band',
     props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 40, bodyColumns: cols, scroll: { offset: 0, bodyRows: 39 }, view: {} },
   })
   const rows = (await ui.findAll({ type: 'Text' })).map((t: any) => String(t.text)).filter((t: string) => t.length > 2 && (t.startsWith('● ') || t.startsWith('  ')))
