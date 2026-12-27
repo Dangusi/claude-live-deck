@@ -17,7 +17,7 @@ export type Mode = 'on' | 'demo' | 'off'
 export type AgentsMain = 'full' | 'brief' | 'off'
 
 /** Which setting the picker's focus starts on. */
-export type PickerGroup = 'typing' | 'agents' | 'list' | 'bar' | 'snow'
+export type PickerGroup = 'typing' | 'agents' | 'list' | 'bar' | 'guard' | 'snow'
 
 /**
  * The status bar beside a status line of one's own: auto = the own line stays and the bar shows only where there is
@@ -27,6 +27,42 @@ export type BarMode = 'auto' | 'both' | 'replace' | 'off'
 
 /** What the agent list shows its prices in. */
 export type Money = 'usd' | 'eur'
+
+/** An agent that finished: what the resting line shows and the guard asks before one is woken. */
+export type Rested = {
+  /** Its Agent call's description. */
+  task: string
+  type: string
+  /** What SendMessage calls it by, when it has a name. */
+  name?: string
+  /** The context of its last request, and how much its model holds. */
+  tokens: number
+  window?: number
+  /** When its last request was sent (ms), and how long the prompt cache lasts from then; absent: not known. */
+  at: number
+  ttl?: '5m' | '1h'
+  model: string
+  /** When its last turn ended (ms). */
+  done: number
+  /** Its longest-running background job when the turn ended. */
+  job?: { id: string; since: number }
+  /** The person or an error ended it. */
+  stopped?: true
+}
+
+/** What the guard remembers of one agent, in tokens of its context. */
+export type Guarded = {
+  /** At the first project file it changed. */
+  start?: number
+  /** When it was last told to read less. */
+  nudged?: number
+  /** It has read the full text that asks it to stop. */
+  isTold?: true
+  /** When a sender was last told that this agent is big. */
+  hinted?: number
+  /** Its background jobs that were mentioned to who started it. */
+  jobs?: string[]
+}
 
 /** A tool call's state, as a row or as a code card's header. */
 export type RunRow = {
@@ -120,6 +156,12 @@ declare module 'claude-code' {
       /** The effort of the main conversation's last request, '' before the first. */
       effort: string
       money: Money
+      /** The agent guard's limit in tokens (remembered); 0 = off, as it is until somebody switches it on. */
+      guard: number
+      /** What the guard remembers, by agent id, the newest first; kept with the conversation. */
+      guarded: Record<string, Guarded>
+      /** Agents that finished, by id, the newest first; kept with the conversation. */
+      resting: Record<string, Rested>
       /** The day the plan was bought (YYYY-MM-DD), for the weekly resets still to come; '' = not told. */
       plan: string
       /** The picker option the keyboard is on (`typing:on`, `agents:brief`, ...), '' for none. */

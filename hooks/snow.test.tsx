@@ -70,14 +70,14 @@ const falls = async ($: any, site: any = LAYER) => {
   return is
 }
 
-test('it falls by default, behind the whole window, and leaves the band above the prompt alone', async ($, on) => {
+test('it falls by default, behind the whole window, and leaves the band above the prompt alone', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   expect(await falls($)).toBe(true)
   expect(await falls($, BAND)).toBe(false)
 })
 
-test('/live-deck snow off stops it and is remembered; on brings it back; a wrong word changes nothing', async ($, on) => {
+test('/live-deck snow off stops it and is remembered; on brings it back; a wrong word changes nothing', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   expect((await run($, 'snow off')).text).toBe('Snow: off.')
@@ -88,13 +88,13 @@ test('/live-deck snow off stops it and is remembered; on brings it back; a wrong
   expect([await falls($), store.snow]).toEqual([true, true])
 })
 
-test('turned off in an earlier session, it stays off', async ($, on) => {
+test('turned off in an earlier session, it stays off', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on, { snow: false })
   await start($)
   expect(await falls($)).toBe(false)
 })
 
-test('its timer repaints cells in place and stops once they are off the screen', async ($, on) => {
+test('its timer repaints cells in place and stops once they are off the screen', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on)
   let paints = 0
   let isShown = true

@@ -1,6 +1,6 @@
 {
   "name": "company",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Runs a project like a small company: Claude is the CEO and hires workers, and what stands and what comes next lives in files, so every new session knows where you are",
   "author": { "name": "live-deck" },
   "license": "MIT",

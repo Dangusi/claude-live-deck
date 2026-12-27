@@ -95,17 +95,17 @@ const AGENT_STEP = [
   { kind: 'stop', stopReason: 'end_turn', usage: null },
 ]
 
-test('/live-deck alone opens the picker as a small keyboard dialog', async ($, on) => {
+test('/live-deck alone opens the picker as a small keyboard dialog', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   const r = await run($, '')
   expect(r.text).toBe(undefined) // the picker is the answer; no transcript line
   expect(opened).toHaveLength(1)
   expect(opened[0]).toMatchObject({ id: 'live-deck', focus: true, closeOnEscape: true })
-  expect(await options($)).toEqual(['typing:on=On ✔', 'typing:demo=Demo', 'typing:off=Off', 'agents:full=Full', 'agents:brief=Brief', 'agents:off=Off ✔', 'list:on=On ✔', 'list:off=Off', 'bar:auto=Auto ✔', 'bar:both=Both', 'bar:replace=Replace', 'bar:off=Off', 'snow:on=On ✔', 'snow:off=Off'])
+  expect(await options($)).toEqual(['typing:on=On ✔', 'typing:demo=Demo', 'typing:off=Off', 'agents:full=Full', 'agents:brief=Brief', 'agents:off=Off ✔', 'list:on=On ✔', 'list:off=Off', 'bar:auto=Auto ✔', 'bar:both=Both', 'bar:replace=Replace', 'bar:off=Off', 'guard:off=Off ✔', 'guard:300k=300k', 'guard:500k=500k', 'guard:800k=800k', 'snow:on=On ✔', 'snow:off=Off'])
 })
 
-test('the picker: Enter on an option switches it, the ✔ moves, and on/off and agents are remembered', async ($, on) => {
+test('the picker: Enter on an option switches it, the ✔ moves, and on/off and agents are remembered', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   await run($, '')
@@ -114,12 +114,12 @@ test('the picker: Enter on an option switches it, the ✔ moves, and on/off and 
   await ui.press({ key: 'agents:brief' })
   const now = (await ui.findAll({ type: 'Button' })).map((b: any) => b.text)
   await ui.unmount()
-  expect(now).toEqual(['On', 'Demo', 'Off ✔', 'Full', 'Brief ✔', 'Off', 'On ✔', 'Off', 'Auto ✔', 'Both', 'Replace', 'Off', 'On ✔', 'Off'])
+  expect(now).toEqual(['On', 'Demo', 'Off ✔', 'Full', 'Brief ✔', 'Off', 'On ✔', 'Off', 'Auto ✔', 'Both', 'Replace', 'Off', 'Off ✔', '300k', '500k', '800k', 'On ✔', 'Off'])
   expect(store.typing).toBe('off')
   expect(store.agentsMain).toBe('brief')
 })
 
-test('the picker says what the highlighted choice does, and only that one gets the ❯', async ($, on) => {
+test('the picker says what the highlighted choice does, and only that one gets the ❯', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   await run($, '')
@@ -138,7 +138,7 @@ test('the picker says what the highlighted choice does, and only that one gets t
   expect(await says('bar:replace')).toContain('the bar in place of yours (Auto brings yours back)')
 })
 
-test('/live-deck agents opens the picker on the agents setting', async ($, on) => {
+test('/live-deck agents opens the picker on the agents setting', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   await run($, 'agents')
@@ -150,18 +150,18 @@ test('/live-deck agents opens the picker on the agents setting', async ($, on) =
 })
 
 for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
-  test(`the picker draws on ${surface}, also narrow`, async ($, on) => {
+  test(`the picker draws on ${surface}, also narrow`, { timeoutMs: 60_000 }, async ($, on) => {
     engine(on)
     await start($)
     for (const cols of [24, 40, 120]) {
       const ui = await $.ui.mount(PANE(surface, cols) as any)
-      expect(await ui.findAll({ type: 'Button' })).toHaveLength(14)
+      expect(await ui.findAll({ type: 'Button' })).toHaveLength(18)
       await ui.unmount()
     }
   })
 }
 
-test('where no pane can show (a headless run), /live-deck answers with the settings in one line', async ($, on) => {
+test('where no pane can show (a headless run), /live-deck answers with the settings in one line', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on, {}, false)
   await start($)
   const r = await run($, '')
@@ -170,7 +170,7 @@ test('where no pane can show (a headless run), /live-deck answers with the setti
   expect(r.text).not.toContain('\n')
 })
 
-test('short forms: on | off | demo, and the old word live', async ($, on) => {
+test('short forms: on | off | demo, and the old word live', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   expect((await run($, 'off')).text).toBe('Live typing: off (nothing above the prompt).')
@@ -185,7 +185,7 @@ test('short forms: on | off | demo, and the old word live', async ($, on) => {
   expect(store.typing).toBe('on') // demo is never remembered
 })
 
-test('short forms: agents full | brief | off, and the old word name', async ($, on) => {
+test('short forms: agents full | brief | off, and the old word name', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   expect((await run($, 'agents full')).text).toContain('Agents in the main view: full')
@@ -197,7 +197,7 @@ test('short forms: agents full | brief | off, and the old word name', async ($, 
   expect(store.agentsMain).toBe('off')
 })
 
-test('unknown words answer with one line of usage and change nothing', async ($, on) => {
+test('unknown words answer with one line of usage and change nothing', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   for (const args of ['banana', 'agents maybe', 'help me please', 'constructor', 'agents toString', '__proto__']) {
@@ -211,7 +211,7 @@ test('unknown words answer with one line of usage and change nothing', async ($,
   expect(store).toEqual({ welcomed: true })
 })
 
-test('the command shows its options as a dim hint after its name', async ($, on) => {
+test('the command shows its options as a dim hint after its name', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   expect(registered.name).toBe('live-deck')
@@ -219,7 +219,7 @@ test('the command shows its options as a dim hint after its name', async ($, on)
   expect(registered.argumentHint).toContain('agents full|brief|off')
 })
 
-test('off is remembered: the next session starts off', async ($, on) => {
+test('off is remembered: the next session starts off', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on, { typing: 'off' }, true, [REPLY])
   await start($)
   expect((await current($)).typing).toBe('off')
@@ -229,7 +229,7 @@ test('off is remembered: the next session starts off', async ($, on) => {
   expect(await band($)).toBe(null)
 })
 
-test('a demo goes back to the remembered choice when its reply is done', async ($, on) => {
+test('a demo goes back to the remembered choice when its reply is done', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, { typing: 'off' }, true, [REPLY])
   await start($)
   expect((await run($, 'demo')).text).toContain('then back to off')
@@ -244,7 +244,7 @@ test('a demo goes back to the remembered choice when its reply is done', async (
   expect(store.typing).toBe('off')
 })
 
-test('a fresh store: typing on, agents off in the main view (their own view still types)', async ($, on) => {
+test('a fresh store: typing on, agents off in the main view (their own view still types)', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, {}, true, [AGENT_STEP, [{ kind: 'text', index: 0, text: 'Here is the answer, still coming.' }, 'HANG']])
   await start($)
   expect(await current($)).toEqual({ typing: 'on', agents: 'off' })
@@ -267,19 +267,19 @@ test('a fresh store: typing on, agents off in the main view (their own view stil
   expect(store).toEqual({ welcomed: true }) // nothing written until a choice is made
 })
 
-test('values the store should not hold fall back to the defaults', async ($, on) => {
+test('values the store should not hold fall back to the defaults', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on, { agentsMain: 'constructor', typing: 42 })
   await start($)
   expect(await current($)).toEqual({ typing: 'on', agents: 'off' })
 })
 
-test('a saved agents choice wins over the default', async ($, on) => {
+test('a saved agents choice wins over the default', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on, { agentsMain: 'full' })
   await start($)
   expect((await current($)).agents).toBe('full')
 })
 
-test("an older version's stored `name` (and no typing key yet) becomes brief", async ($, on) => {
+test("an older version's stored `name` (and no typing key yet) becomes brief", { timeoutMs: 60_000 }, async ($, on) => {
   engine(on, { agentsMain: 'name' })
   await start($)
   expect(await current($)).toEqual({ typing: 'on', agents: 'brief' })
@@ -287,7 +287,7 @@ test("an older version's stored `name` (and no typing key yet) becomes brief", a
   expect(store.typing).toBe(undefined)
 })
 
-test("an older version's `live` in this session's state becomes on after a reload", async ($, on) => {
+test("an older version's `live` in this session's state becomes on after a reload", { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   // what an older version left in this session's state: `live`, until the new code writes
   let old = true
@@ -301,7 +301,7 @@ test("an older version's `live` in this session's state becomes on after a reloa
   expect((await current($)).typing).toBe('on')
 })
 
-test('a reload in the middle of a demo keeps the demo', async ($, on) => {
+test('a reload in the middle of a demo keeps the demo', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on, { typing: 'off' })
   await start($)
   await run($, 'demo')

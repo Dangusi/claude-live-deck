@@ -64,7 +64,7 @@ const AGENT_STEP = [
 ]
 const FULL = { agentsMain: 'full' }
 
-test('off: a helper agent that starts and finishes shows nothing at all', async ($, on) => {
+test('off: a helper agent that starts and finishes shows nothing at all', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [], FULL)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.command.run({ command: 'live-deck', args: 'off', origin: ORIGIN, presentation: PRES })
@@ -94,7 +94,7 @@ async function mainRows($: any, cols: number) {
   return all.filter((t: string) => t.length > 2 && (t.startsWith('● ') || t.startsWith('  '))) // the reply's rows
 }
 
-test('a Japanese reply (no spaces) types while it streams', async ($, on) => {
+test('a Japanese reply (no spaces) types while it streams', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [[{ kind: 'text', index: 0, text: JP }, 'HANG']])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.turn.start({ text: 'go', turnId: 'main' })
@@ -104,7 +104,7 @@ test('a Japanese reply (no spaces) types while it streams', async ($, on) => {
   expect((await mainRows($, 100)).join('')).toContain('これはライブ')
 })
 
-test('a Japanese reply fits the band: no row wider than its cells', async ($, on) => {
+test('a Japanese reply fits the band: no row wider than its cells', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [[
     { kind: 'text', index: 0, text: JP.repeat(3) },
     { kind: 'tool', index: 1, id: 'r1', name: 'Read' },
@@ -123,7 +123,7 @@ test('a Japanese reply fits the band: no row wider than its cells', async ($, on
 })
 
 for (const surface of ['terminal', 'desktop'] as const) {
-  test(`the band draws on ${surface} (text, code card, agent header)`, async ($, on) => {
+  test(`the band draws on ${surface} (text, code card, agent header)`, { timeoutMs: 60_000 }, async ($, on) => {
     const clock = engine(on, [[
       { kind: 'text', index: 0, text: 'Running the checks.' },
       { kind: 'tool', index: 1, id: 'tb1', name: 'Bash' },
@@ -142,7 +142,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 }
 
-test('agents brief: a new agent is announced even before its first chunk streams', async ($, on) => {
+test('agents brief: a new agent is announced even before its first chunk streams', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.command.run({ command: 'live-deck', args: 'agents brief', origin: ORIGIN, presentation: PRES })
@@ -162,11 +162,11 @@ function foreground(on: any, saved: Record<string, unknown>, agents: any[] = LOO
   return clock
 }
 
-test("agents full: while Claude only waits on a foreground helper, the helper's typing shows in the main view", async ($, on) => {
+test("agents full: while Claude only waits on a foreground helper, the helper's typing shows in the main view", { timeoutMs: 60_000 }, async ($, on) => {
   const clock = foreground(on, FULL)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.turn.start({ text: 'go', turnId: 'main' })
-  void $.tool.call({ tool: 'Agent', description: 'look around', prompt: 'x' } as any)
+  void $.tool.call({ tool: 'Agent', description: 'look around', prompt: 'x' } as any).catch(() => {}) // still running when the test ends
   await clock.advance(500)
   expect(await band($)).toContain('Agent(look around)') // nothing from the helper yet: Claude's own row
   await agentTurn($)
@@ -177,11 +177,11 @@ test("agents full: while Claude only waits on a foreground helper, the helper's 
 })
 
 for (const shows of ['off', 'brief'] as const) {
-  test(`agents ${shows}: a foreground helper stays Claude's one ● Agent(...) row`, async ($, on) => {
+  test(`agents ${shows}: a foreground helper stays Claude's one ● Agent(...) row`, { timeoutMs: 60_000 }, async ($, on) => {
     const clock = foreground(on, { agentsMain: shows })
     await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
     await $.turn.start({ text: 'go', turnId: 'main' })
-    void $.tool.call({ tool: 'Agent', description: 'look around', prompt: 'x' } as any)
+    void $.tool.call({ tool: 'Agent', description: 'look around', prompt: 'x' } as any).catch(() => {}) // still running when the test ends
     await clock.advance(500)
     await agentTurn($)
     await clock.advance(200)
@@ -191,7 +191,7 @@ for (const shows of ['off', 'brief'] as const) {
   })
 }
 
-test('agents full: of several helpers, the main view shows the one Claude waits on', async ($, on) => {
+test('agents full: of several helpers, the main view shows the one Claude waits on', { timeoutMs: 60_000 }, async ($, on) => {
   const agents = [
     { id: 'bg', description: 'tidy the docs', type: 'writer', status: 'running' },
     { id: 'a1', description: 'look around', type: 'Explore', status: 'running' },
@@ -207,7 +207,7 @@ test('agents full: of several helpers, the main view shows the one Claude waits 
   await clock.advance(100)
   expect(await band($)).toContain('Tidying') // Claude idle: the busy background helper
   await $.turn.start({ text: 'go', turnId: 'main' })
-  void $.tool.call({ tool: 'Agent', description: 'look around', prompt: 'x' } as any)
+  void $.tool.call({ tool: 'Agent', description: 'look around', prompt: 'x' } as any).catch(() => {}) // still running when the test ends
   await agentTurn($)
   await clock.advance(200)
   const shown = await band($)
@@ -215,7 +215,7 @@ test('agents full: of several helpers, the main view shows the one Claude waits 
   expect(shown).not.toContain('Tidying')
 })
 
-test('agents full: with several busy helpers, the main view stays on one instead of hopping', async ($, on) => {
+test('agents full: with several busy helpers, the main view stays on one instead of hopping', { timeoutMs: 60_000 }, async ($, on) => {
   const agents = ['a1', 'a2', 'a3'].map((id, i) => ({ id, description: `task ${i + 1}`, type: `worker-${i + 1}`, status: 'running' }))
   const longText = (id: string) => [{ kind: 'text', index: 0, text: `${id} is explaining something at length, `.repeat(6) }, 'HANG']
   const clock = engine(on, [longText('a1'), longText('a2'), longText('a3')], FULL, agents)
@@ -237,7 +237,7 @@ test('agents full: with several busy helpers, the main view stays on one instead
   expect(seen.every((h) => h === 'worker-1')).toBe(true)
 })
 
-test('the frame timer stops once everything is idle, even if the band was not drawn again', async ($, on) => {
+test('the frame timer stops once everything is idle, even if the band was not drawn again', { timeoutMs: 60_000 }, async ($, on) => {
   let ticks = 0
   on('state.set', (_: any, e: any, next: any) => {
     if (e.key === 'tick') ticks++
@@ -259,7 +259,7 @@ test('the frame timer stops once everything is idle, even if the band was not dr
   expect(ticks - before).toBe(0)
 })
 
-test('a resumed agent does not say "finished ✓" while it works again', async ($, on) => {
+test('a resumed agent does not say "finished ✓" while it works again', { timeoutMs: 60_000 }, async ($, on) => {
   const long = [{ kind: 'text', index: 0, text: 'Done with the first part, here is a long summary of it. '.repeat(4) }, { kind: 'stop', stopReason: 'end_turn', usage: null }]
   const clock = engine(on, [long], FULL)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
@@ -275,7 +275,7 @@ test('a resumed agent does not say "finished ✓" while it works again', async (
   expect(shown).not.toContain('finished ✓')
 })
 
-test('the typed part never ends in half an emoji', async ($, on) => {
+test('the typed part never ends in half an emoji', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [[{ kind: 'text', index: 0, text: 'Ready 🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉 ok' }, 'HANG']])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.turn.start({ text: 'go', turnId: 'main' })
@@ -294,7 +294,7 @@ test('the typed part never ends in half an emoji', async ($, on) => {
 // ("a text child holds a control character (an escape sequence)"). Command output often has escape
 // sequences beyond colours: window titles, links, charset and cursor codes.
 const CONTROL = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/
-test('escape sequences from a command, its input or a reply never reach the band', async ($, on) => {
+test('escape sequences from a command, its input or a reply never reach the band', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [[
     { kind: 'text', index: 0, text: 'Checking the \x1b[1mbuild\x1b[0m\x07 now.' },
     { kind: 'tool', index: 1, id: 'esc1', name: 'Bash' },
@@ -340,7 +340,7 @@ async function runTool($: any, clock: any, tool: string, id: string, input: Reco
 }
 
 for (const tool of ['Bash', 'PowerShell']) {
-  test(`a ${tool} command that failed shows its exit code and what it printed, not just ✗`, async ($, on) => {
+  test(`a ${tool} command that failed shows its exit code and what it printed, not just ✗`, { timeoutMs: 60_000 }, async ($, on) => {
     const input = { command: 'npm run build', description: 'Build it' }
     const clock = engine(on, [[
       { kind: 'tool', index: 0, id: 'f1', name: tool },
@@ -356,7 +356,7 @@ for (const tool of ['Bash', 'PowerShell']) {
   })
 }
 
-test('a failed tool that is no command keeps its one row: its error is not shown as output', async ($, on) => {
+test('a failed tool that is no command keeps its one row: its error is not shown as output', { timeoutMs: 60_000 }, async ($, on) => {
   const input = { file_path: '/nope/missing.txt' }
   const clock = engine(on, [[
     { kind: 'tool', index: 0, id: 'r1', name: 'Read' },

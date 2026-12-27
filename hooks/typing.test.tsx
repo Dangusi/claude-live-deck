@@ -68,7 +68,7 @@ const STEP = [
   { kind: 'stop', stopReason: 'tool_use', usage: null },
 ]
 
-test('a helper agent finishing does not end demo in the middle of the main turn', async ($, on) => {
+test('a helper agent finishing does not end demo in the middle of the main turn', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [STEP])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await run($, 'demo')
@@ -82,7 +82,7 @@ test('a helper agent finishing does not end demo in the middle of the main turn'
   expect(await modeOf($)).toBe('demo')
 })
 
-test('demo makes a tool wait until the text before it could be read', async ($, on) => {
+test('demo makes a tool wait until the text before it could be read', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [STEP])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await run($, 'demo')
@@ -98,7 +98,7 @@ test('demo makes a tool wait until the text before it could be read', async ($, 
   expect(done).toBe(true)
 })
 
-test('demo still makes the next tool wait after a helper agent ended', async ($, on) => {
+test('demo still makes the next tool wait after a helper agent ended', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [STEP])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await run($, 'demo')

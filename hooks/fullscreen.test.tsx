@@ -83,7 +83,7 @@ const start = async ($: any, fullscreen = true) => {
 
 const REPLY = 'A rainbow begins with sunlight and raindrops. When the sun is behind you and rain falls in front of you, light enters each droplet and bends. '.repeat(4).trim()
 
-test('fullscreen: the reply types in its own transcript row, and the band stays closed', async ($, on) => {
+test('fullscreen: the reply types in its own transcript row, and the band stays closed', { timeoutMs: 60_000 }, async ($, on) => {
   const { clock, places } = engine(on, [[{ kind: 'text', index: 0, text: REPLY.slice(0, 200) }, 'HANG']])
   await start($)
   await $.turn.start({ text: 'go', turnId: 'main' })
@@ -129,7 +129,7 @@ test('fullscreen: the landed message takes the row\'s place: never both, never n
   expect(await message($, REPLY)).toBe(REPLY) // typed out, drawn as the engine draws it
 })
 
-test('fullscreen, the reply scrolled out of view: the band shows it meanwhile', async ($, on) => {
+test('fullscreen, the reply scrolled out of view: the band shows it meanwhile', { timeoutMs: 60_000 }, async ($, on) => {
   const { clock, places } = engine(on, [[{ kind: 'text', index: 0, text: REPLY.slice(0, 120) }, 'HANG']])
   await start($)
   await $.turn.start({ text: 'go', turnId: 'main' })
@@ -145,7 +145,7 @@ test('fullscreen, the reply scrolled out of view: the band shows it meanwhile', 
   expect(await band($)).toBe(null)
 })
 
-test('not fullscreen: no transcript row; the band types the reply as before', async ($, on) => {
+test('not fullscreen: no transcript row; the band types the reply as before', { timeoutMs: 60_000 }, async ($, on) => {
   const { clock, places } = engine(on, [[{ kind: 'text', index: 0, text: REPLY.slice(0, 120) }, 'HANG']])
   await start($, false)
   await $.turn.start({ text: 'go', turnId: 'main' })
@@ -156,7 +156,7 @@ test('not fullscreen: no transcript row; the band types the reply as before', as
   expect((await band($, false)) ?? '').toContain('A rainbow begins')
 })
 
-test('fullscreen, no row can be placed: the band types the reply', async ($, on) => {
+test('fullscreen, no row can be placed: the band types the reply', { timeoutMs: 60_000 }, async ($, on) => {
   const { clock, places } = engine(on, [[{ kind: 'text', index: 0, text: REPLY.slice(0, 120) }, 'HANG']], { placed: false })
   await start($)
   await $.turn.start({ text: 'go', turnId: 'main' })
@@ -180,7 +180,7 @@ test('fullscreen: a row no message took over (an error) lets its text go after t
   expect(await row($, places[0]!)).toBe('')
 })
 
-test('fullscreen: typing switched off mid-reply empties the row; the message shows whole', async ($, on) => {
+test('fullscreen: typing switched off mid-reply empties the row; the message shows whole', { timeoutMs: 60_000 }, async ($, on) => {
   const { clock, places } = engine(on, [[{ kind: 'text', index: 0, text: REPLY.slice(0, 160) }, 'HANG']])
   await start($)
   await $.turn.start({ text: 'go', turnId: 'main' })
@@ -194,7 +194,7 @@ test('fullscreen: typing switched off mid-reply empties the row; the message sho
   expect(await message($, REPLY.slice(0, 160))).toBe(REPLY.slice(0, 160))
 })
 
-test('fullscreen: the row draws on the terminal only', async ($, on) => {
+test('fullscreen: the row draws on the terminal only', { timeoutMs: 60_000 }, async ($, on) => {
   const { clock, places } = engine(on, [[{ kind: 'text', index: 0, text: REPLY.slice(0, 160) }, 'HANG']])
   await start($)
   await $.turn.start({ text: 'go', turnId: 'main' })

@@ -3,6 +3,8 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { AgentsMain, Band, BarMode, BlockView, Mode, Money, PickerGroup, RunRow } from '../types'
 import { REDRAW_MS, registerAgentList } from './agentlist.js'
+import { afterTool, GUARD_DEFAULT, GUARD_MAX, GUARD_MIN, hintJobs, limitFault, parseLimit, registerGuard, ruleAt } from './guard.js'
+import { noteEnd, noteJob, noteStart, noteStep } from './resting.js'
 import { newSnow, SNOW_MS, snowCells, stepSnow } from './snow.js'
 import type { Snow } from './snow.js'
 import { hasOwnLine, registerStatusBar } from './statusbar.js'
@@ -30,9 +32,10 @@ import { setBefore } from './total.js'
 // agent's name switches between full and brief.
 // Snow (terminal, fullscreen layout; on by default, remembered): falls over the whole window, behind the text.
 // Agent list (terminal; on by default, remembered): the rows under the prompt, in agentlist.tsx.
+// Agent guard (off until switched on; remembered): tells an agent to stop before it gets expensive, in guard.ts.
 // Status bar (terminal; remembered; a status line of one's own stays unless chosen otherwise): statusbar.tsx.
 // The very first start asks how much to show; until that is answered only the typing is on.
-// `/live-deck simple` leaves the typing alone, `/live-deck full` switches everything on.
+// `/live-deck simple` leaves the typing alone, `/live-deck full` switches on everything that only draws.
 
 const tick = atom({ plugin: 'live-deck', key: 'tick' } as const, 0)
 const band = atom({ plugin: 'live-deck', key: 'band' } as const, null)
@@ -42,6 +45,7 @@ const mode = atom({ plugin: 'live-deck', key: 'mode' } as const, 'on')
 const snowOn = atom({ plugin: 'live-deck', key: 'snow' } as const, true)
 const listOn = atom({ plugin: 'live-deck', key: 'list' } as const, true)
 const barMode = atom({ plugin: 'live-deck', key: 'bar' } as const, 'auto')
+const guardAt = atom({ plugin: 'live-deck', key: 'guard' } as const, 0)
 const plan = atom({ plugin: 'live-deck', key: 'plan' } as const, '')
 const effortNow = atom({ plugin: 'live-deck', key: 'effort' } as const, '')
 const money = atom({ plugin: 'live-deck', key: 'money' } as const, 'usd')
@@ -53,12 +57,14 @@ const SNOW_STORE_KEY = 'snow'
 const LIST_STORE_KEY = 'list'
 const MONEY_STORE_KEY = 'money'
 const BAR_STORE_KEY = 'bar'
+const GUARD_STORE_KEY = 'guard'
+const GUARD_LIMIT_STORE_KEY = 'guardLimit' // kept while it is off, so that `guard on` brings it back
 const PLAN_STORE_KEY = 'plan'
 const WELCOME_STORE_KEY = 'welcomed'
 const WELCOME_MS = 1500 // the first question waits this long: by then a status line of one's own has been seen
 const SNOW_SITE = 'site:underlay' // where the engine draws the layer behind the interface
 const PICKER = 'live-deck' // the picker pane's id
-const PICKER_ROWS = 9 // its rows and the frame
+const PICKER_ROWS = 10 // its rows and the frame
 const TITLE_CELLS = 19 // the picker's first column
 const OPTION_CELLS = 12 // one option: "❯Replace ✔" and a gap
 const AGENT_TOOLS = new Set(['Agent', 'Task']) // the tool that starts a helper agent (Task: its older name)
@@ -92,13 +98,20 @@ const BAR_OPTIONS: { value: BarMode; label: string; what: string }[] = [
   { value: 'replace', label: 'Replace', what: 'the bar in place of yours (Auto brings yours back)' },
   { value: 'off', label: 'Off', what: 'no bar; yours stays' },
 ]
+const GUARD_LIMITS = [300_000, 500_000, 800_000]
+const kilo = (n: number) => `${Math.round(n / 1000)}k`
+// A limit of one's own (`/live-deck guard 420k`) stands among the usual ones.
+const guardOptions = (at: number) => [
+  { value: 0, label: 'Off', what: 'agents are left alone' },
+  ...[...new Set([...GUARD_LIMITS, ...(at ? [at] : [])])].sort((a, b) => a - b).map((n) => ({ value: n, label: kilo(n), what: `an agent is ${ruleAt(n)}` })),
+]
 const MONEY_WORDS: Record<string, Money> = { usd: 'usd', dollar: 'usd', eur: 'eur', euro: 'eur' }
 // A word's meaning in one of the tables above (own keys only: `constructor` is no setting).
 const wordOf = <T,>(table: Record<string, T>, w: unknown): T | undefined =>
   typeof w === 'string' && Object.prototype.hasOwnProperty.call(table, w) ? table[w] : undefined
 const whatOf = <T extends string>(list: { value: T; what: string }[], v: T) => list.find((o) => o.value === v)?.what ?? ''
 const USAGE =
-  'Use /live-deck simple | full, /live-deck only PARTS, /live-deck on | off | demo, /live-deck agents full | brief | off, /live-deck list on | off | usd | eur, /live-deck bar mine | both | replace | off, or /live-deck snow on | off; /live-deck alone opens the picker.'
+  'Use /live-deck simple | full, /live-deck only PARTS, /live-deck on | off | demo, /live-deck agents full | brief | off, /live-deck list on | off | usd | eur, /live-deck bar mine | both | replace | off, /live-deck guard on | off | 500k, or /live-deck snow on | off; /live-deck alone opens the picker.'
 
 async function setAgentsMain($: EngineInterface, v: AgentsMain) {
   await update($, agentsMain, () => v)
@@ -138,6 +151,27 @@ async function setBar($: EngineInterface, v: BarMode) {
   }
 }
 
+async function setGuard($: EngineInterface, limit: number) {
+  await update($, guardAt, () => limit)
+  try {
+    await $.store.set(GUARD_STORE_KEY, limit > 0)
+    if (limit) await $.store.set(GUARD_LIMIT_STORE_KEY, limit)
+  } catch {
+    // kept for this session only
+  }
+}
+
+// The limit chosen last; 500k for anyone who never chose.
+async function lastLimit($: EngineInterface): Promise<number> {
+  try {
+    const n = await $.store.get(GUARD_LIMIT_STORE_KEY)
+    if (typeof n === 'number' && n >= GUARD_MIN && n <= GUARD_MAX) return n
+  } catch {
+    // nothing saved
+  }
+  return GUARD_DEFAULT
+}
+
 async function setMoney($: EngineInterface, v: Money) {
   await update($, money, () => v)
   $.ui.invalidate('ui.render')
@@ -148,23 +182,34 @@ async function setMoney($: EngineInterface, v: Money) {
   }
 }
 
-// The four parts; each works alone. simple = the typing, full = all of them (a status line of one's own stays).
-const PARTS = { typing: 'Live typing', list: 'Agent list', bar: 'Status bar', snow: 'Snow' }
+// The parts; each works alone. simple = the typing, full = all that draw (a status line of one's own stays). The guard
+// changes what agents do, so nothing but its own name switches it on, and full leaves it as it is.
+const DRAWN = { typing: 'Live typing', list: 'Agent list', bar: 'Status bar', snow: 'Snow' }
+const PARTS = { ...DRAWN, guard: 'Agent guard' }
 type Part = keyof typeof PARTS
+const DRAWN_PARTS = Object.keys(DRAWN) as Part[]
 const ALL_PARTS = Object.keys(PARTS) as Part[]
+const GUARD_IS_THERE = 'There is also an agent guard, still off: /live-deck guard on tells an agent to stop before it gets expensive.'
 async function setParts($: EngineInterface, parts: readonly Part[]) {
   await setTyping($, parts.includes('typing') ? 'on' : 'off')
   await setList($, parts.includes('list'))
   await setBar($, parts.includes('bar') ? 'auto' : 'off')
   await setSnow($, parts.includes('snow'))
 }
-const setAll = ($: EngineInterface, full: boolean) => setParts($, full ? ALL_PARTS : ['typing'])
+async function setOnly($: EngineInterface, parts: readonly Part[]) {
+  await setParts($, parts)
+  await setGuard($, parts.includes('guard') ? await lastLimit($) : 0)
+}
+async function setAll($: EngineInterface, full: boolean) {
+  if (full) await setParts($, DRAWN_PARTS)
+  else await setOnly($, ['typing'])
+}
 
 // The first start ever: nothing stored yet. Simple until the person has answered, so that nothing surprises them.
 async function isFirstStart($: EngineInterface): Promise<boolean> {
   try {
     if (await $.store.get(WELCOME_STORE_KEY)) return false
-    const kept = [TYPING_STORE_KEY, AGENTS_STORE_KEY, SNOW_STORE_KEY, LIST_STORE_KEY, MONEY_STORE_KEY, BAR_STORE_KEY]
+    const kept = [TYPING_STORE_KEY, AGENTS_STORE_KEY, SNOW_STORE_KEY, LIST_STORE_KEY, MONEY_STORE_KEY, BAR_STORE_KEY, GUARD_STORE_KEY]
     for (const k of kept) if ((await $.store.get(k)) !== undefined) return false
     return true
   } catch {
@@ -175,18 +220,38 @@ async function isFirstStart($: EngineInterface): Promise<boolean> {
 const SIMPLE = 'Simple: only the live typing'
 const FULL = 'Full: typing, agent list, status bar, snow'
 const CHOOSE = 'Let me choose the parts'
+const NO_GUARD = 'No guard'
+const GUARD_AT = GUARD_LIMITS.map((n) => ({ limit: n, label: `Yes, at ${kilo(n)} tokens` }))
 const KEEP_MINE = 'Keep mine'
 const SHOW_BOTH = 'Show both'
 const USE_BAR = "Use live-deck's"
+
+// The dialog holds four options at most, so the fifth part is a question of its own. Closed or not understood: off.
+async function askGuard($: EngineInterface): Promise<boolean> {
+  try {
+    const said = await $.ui.ask('And an agent guard? It tells an agent to stop before it gets expensive. (The other parts only draw; this one talks to your agents.)', { header: 'Agent guard', options: [NO_GUARD, ...GUARD_AT.map((g) => g.label)] })
+    const limit = GUARD_AT.find((g) => g.label === said)?.limit ?? parseLimit(said)
+    if (!limit) return false
+    if (limitFault(limit)) {
+      $.ui.log(`Agent guard: off. ${limitFault(limit)}`)
+      return false
+    }
+    await setGuard($, limit)
+    return true
+  } catch {
+    return false
+  }
+}
 
 async function welcome($: EngineInterface) {
   try {
     const how = await $.ui.ask('live-deck is installed. How much would you like to see?', { header: 'live-deck', options: [SIMPLE, FULL, CHOOSE] })
     await $.store.set(WELCOME_STORE_KEY, true)
     if (how === CHOOSE) {
-      const said = await $.ui.ask('Which parts would you like?', { header: 'Parts', options: ALL_PARTS.map((p) => PARTS[p]), multiSelect: true })
-      const parts = ALL_PARTS.filter((p) => said.includes(PARTS[p]))
+      const said = await $.ui.ask('Which parts would you like?', { header: 'Parts', options: DRAWN_PARTS.map((p) => PARTS[p]), multiSelect: true })
+      const parts = DRAWN_PARTS.filter((p) => said.includes(PARTS[p]))
       await setParts($, parts)
+      if (await askGuard($)) parts.push('guard')
       if (!parts.includes('bar')) {
         $.ui.log(`On: ${parts.map((p) => PARTS[p].toLowerCase()).join(', ') || 'nothing'}. /live-deck opens the settings, where every part can be switched.`)
         return
@@ -199,7 +264,7 @@ async function welcome($: EngineInterface) {
       const line = await $.ui.ask('You already have a status line. What should happen to it? (Your settings are never edited: you can go back any time.)', { header: 'Status line', options: [KEEP_MINE, SHOW_BOTH, USE_BAR] })
       await setBar($, line === SHOW_BOTH ? 'both' : line === USE_BAR ? 'replace' : 'auto')
     }
-    $.ui.log(`${how === FULL ? 'Everything is on' : 'Your parts are on'}. /live-deck simple leaves only the typing, ${hasOwnLine() ? '/live-deck bar mine shows your own status line alone, ' : ''}/live-deck opens all settings.`)
+    $.ui.log(`${how === FULL ? 'Everything is on' : 'Your parts are on'}. /live-deck simple leaves only the typing, ${hasOwnLine() ? '/live-deck bar mine shows your own status line alone, ' : ''}/live-deck opens all settings.${how === FULL ? ` ${GUARD_IS_THERE}` : ''}`)
   } catch {
     // closed without an answer: it stays simple and does not ask again
     try {
@@ -258,7 +323,8 @@ async function setTyping($: EngineInterface, chosen: Mode) {
 }
 
 async function statusLine($: EngineInterface) {
-  return `Live typing: ${await read($, mode)} · agents in the main view: ${await read($, agentsMain)} · agent list: ${(await read($, listOn)) ? 'on' : 'off'} · status bar: ${await read($, barMode)} · snow: ${(await read($, snowOn)) ? 'on' : 'off'}. ${USAGE}`
+  const guard = await read($, guardAt)
+  return `Live typing: ${await read($, mode)} · agents in the main view: ${await read($, agentsMain)} · agent list: ${(await read($, listOn)) ? 'on' : 'off'} · status bar: ${await read($, barMode)} · agent guard: ${guard ? kilo(guard) : 'off'} · snow: ${(await read($, snowOn)) ? 'on' : 'off'}. ${USAGE}`
 }
 
 // The picker: a small dialog above the prompt (arrows + Enter, Esc closes). Where no pane can be shown
@@ -976,6 +1042,7 @@ async function placeRow($: EngineInterface, b: Block) {
 export const register: Register = (on, options) => {
   registerAgentList(on, options)
   registerStatusBar(on, options)
+  registerGuard(on, options)
 
   on('session.start', async ($, e, next) => {
     // Also runs on a reload, which starts this module's state over: drop a band the old code left mid-typing.
@@ -1011,6 +1078,9 @@ export const register: Register = (on, options) => {
       await update($, barMode, () => bar ?? 'auto')
       const bought = await $.store.get(PLAN_STORE_KEY)
       await update($, plan, () => (typeof bought === 'string' ? bought : ''))
+      // the guard: off unless it was switched on
+      const guarded = (await $.store.get(GUARD_STORE_KEY)) === true ? await lastLimit($) : 0
+      await update($, guardAt, () => guarded)
       const paid = await $.store.get(MONEY_STORE_KEY)
       await update($, money, () => (paid === 'eur' ? 'eur' : 'usd'))
     } catch {
@@ -1031,11 +1101,12 @@ export const register: Register = (on, options) => {
     pace = now === 'demo' ? PACES.demo : PACES.live
     demoUsed = now === 'demo' // a reload mid-demo (module variables start over): the demo still ends after this reply
     $.clock.every(REDRAW_MS, () => $.ui.invalidate('ui.render'))
+    $.clock.every(REDRAW_MS, () => void hintJobs($).catch(() => {}))
     await $.command.register({ name: 'live-typing', description: 'The old name of /live-deck', isHidden: true, immediate: true })
     await $.command.register({
       name: 'live-deck',
-      description: 'Live typing, the agent list and the snow: no argument opens the settings picker',
-      argumentHint: '[simple|full], [only typing|list|bar|snow], [on|off|demo], [agents full|brief|off], [list on|off|usd|eur], [bar mine|both|replace|off], [plan YYYY-MM-DD], [spent AMOUNT] or [snow on|off]',
+      description: 'Live typing, the agent list, the agent guard and the snow: no argument opens the settings picker',
+      argumentHint: '[simple|full], [only typing|list|bar|snow|guard], [on|off|demo], [agents full|brief|off], [list on|off|usd|eur], [bar mine|both|replace|off], [guard on|off|500k], [plan YYYY-MM-DD], [spent AMOUNT] or [snow on|off]',
       immediate: true, // switching off (or on) works in the middle of a long reply too
     })
     return next(e)
@@ -1063,6 +1134,11 @@ export const register: Register = (on, options) => {
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId) {
+      try {
+        await noteStart($, e.agentId)
+      } catch {
+        // the resting line shows it a little longer
+      }
       // a helper agent's turn: its own band (never the main turn's band or demo)
       try {
         if (!isBandMode(await read($, mode))) return next(e) // off: no agent bands, no name rows
@@ -1095,6 +1171,11 @@ export const register: Register = (on, options) => {
 
   on('turn.complete', async ($, e, next) => {
     if (e.agentId) {
+      try {
+        await noteEnd($, e.agentId, e.reason)
+      } catch {
+        // it is not in the resting line
+      }
       // a helper agent ending must not end the main turn's band or demo: only its own band finishes
       const f = agentFeeds.get(e.agentId)
       if (f) {
@@ -1152,14 +1233,14 @@ export const register: Register = (on, options) => {
     }
     if (first === 'only') {
       const parts = ALL_PARTS.filter((p) => words.slice(1).includes(p))
-      if (parts.length === 0 || parts.length !== new Set(words.slice(1)).size) return { text: 'Use /live-deck only with the parts you want: typing, list, bar, snow. For example /live-deck only bar, or /live-deck only typing snow.' }
-      await setParts($, parts)
+      if (parts.length === 0 || parts.length !== new Set(words.slice(1)).size) return { text: 'Use /live-deck only with the parts you want: typing, list, bar, snow, guard. For example /live-deck only bar, or /live-deck only typing snow.' }
+      await setOnly($, parts)
       return { text: `On: ${parts.map((p) => PARTS[p].toLowerCase()).join(', ')}. Everything else is off.` }
     }
     if (first === 'simple' || first === 'full') {
       await setAll($, first === 'full')
       const kept = first === 'full' && hasOwnLine() ? ' Your own status line stays; /live-deck bar both or replace changes that.' : ''
-      return { text: (first === 'full' ? 'Live deck: full (typing, agent list, status bar, snow).' : 'Live deck: simple (only the live typing).') + kept }
+      return { text: (first === 'full' ? 'Live deck: full (typing, agent list, status bar, snow).' : 'Live deck: simple (only the live typing).') + kept + (first === 'full' && !(await read($, guardAt)) ? ` ${GUARD_IS_THERE}` : '') }
     }
     // The day the plan was bought: the bar then shows how many weekly resets this plan month still has.
     if (first === 'plan') {
@@ -1187,6 +1268,19 @@ export const register: Register = (on, options) => {
       if (!v) return unknown(want)
       await setBar($, v)
       return { text: `Status bar: ${v} (${whatOf(BAR_OPTIONS, v)}). Your settings are not touched.` }
+    }
+    if (first === 'guard') {
+      const want = words[1] ?? ''
+      if (!want) return openPicker($, 'guard')
+      const limit = want === 'off' ? 0 : want === 'on' ? await lastLimit($) : parseLimit(want)
+      const fault = want === 'off' ? '' : limitFault(limit)
+      if (limit === undefined || fault) return { text: fault }
+      await setGuard($, limit)
+      return {
+        text: limit
+          ? `Agent guard: on at ${kilo(limit)} tokens. An agent is ${ruleAt(limit)}: it finishes its step, writes down where it is and reports. A big agent whose cache ran out is not woken without a reason.`
+          : 'Agent guard: off.',
+      }
     }
     if (first === 'list') {
       const want = words[1] ?? ''
@@ -1228,6 +1322,7 @@ export const register: Register = (on, options) => {
     const snows = await read($, snowOn)
     const lists = await read($, listOn)
     const bars = await read($, barMode)
+    const guard = await read($, guardAt)
     const focus = e.props.isFocused ? await read($, pickerFocus) : ''
     const start = await read($, pickerStart)
     // One row for each setting, so that the picker fits a small window; the last line says what the option means.
@@ -1260,13 +1355,14 @@ export const register: Register = (on, options) => {
       setting('agents', 'Agents, main view', AGENTS_OPTIONS.map((o) => ({ ...o, current: shows === o.value, pick: () => setAgentsMain($, o.value) }))),
       setting('list', 'Agent list', LIST_OPTIONS.map((o) => ({ ...o, value: o.label.toLowerCase(), current: lists === o.value, pick: () => setList($, o.value) }))),
       setting('bar', 'Status bar', BAR_OPTIONS.map((o) => ({ ...o, current: bars === o.value, pick: () => setBar($, o.value) }))),
+      setting('guard', 'Agent guard', guardOptions(guard).map((o) => ({ ...o, value: o.label.toLowerCase(), current: guard === o.value, pick: () => setGuard($, o.value) }))),
       setting('snow', 'Snow', SNOW_OPTIONS.map((o) => ({ ...o, value: o.label.toLowerCase(), current: snows === o.value, pick: () => setSnow($, o.value) }))),
     ]
     return (
       <Box flexDirection="column">
         {rows}
         <Text wrap="truncate-end">{what || ' '}</Text>
-        {e.props.scroll.bodyRows >= 7 ? (
+        {e.props.scroll.bodyRows >= 8 ? (
           <Text dimColor wrap="truncate-end">
             arrows move · Enter choose · Esc close · /live-deck simple | full
           </Text>
@@ -1286,8 +1382,17 @@ export const register: Register = (on, options) => {
     } catch {
       // watch as live
     }
+    let sentAt = 0
+    try {
+      if (e.agentId) sentAt = await $.clock.now()
+    } catch {
+      // the agent's numbers wait for its next step
+    }
     if (e.agentId && !isBandMode(m)) {
-      yield* next(e)
+      for await (const c of next(e)) {
+        if (c.kind === 'stop' && sentAt) await noteStep($, e.agentId, sentAt, c.usage).catch(() => {})
+        yield c
+      }
       return
     }
     const f = feedOf(e.agentId)
@@ -1396,6 +1501,7 @@ export const register: Register = (on, options) => {
             }
           } else if (c.kind === 'stop') {
             closeOthers(-1)
+            if (e.agentId && sentAt) await noteStep($, e.agentId, sentAt, c.usage)
           }
         } catch {
           // watching must never break the reply
@@ -1473,6 +1579,17 @@ export const register: Register = (on, options) => {
       } catch {
         f.runs.delete(e.tool_use_id)
       }
+    }
+    // the agent guard, when it is on: a word beside the result; whatever fails here, the result stands
+    try {
+      if (e.agentId && res.deny === undefined) {
+        await noteJob($, e.agentId, e.tool, res.result)
+        const input = e as unknown as Record<string, unknown>
+        const said = await afterTool($, e.agentId, e.tool, String(input.file_path ?? input.notebook_path ?? ''), !!res.isError)
+        if (said) return { ...res, context: [...(res.context ?? []), said] }
+      }
+    } catch {
+      // not told this time
     }
     return res
   })

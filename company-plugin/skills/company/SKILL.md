@@ -84,6 +84,10 @@ Before the first hire of a session load the skill `company:hiring`. It has the b
 - **One product, always the latest.** There is one version at one place, it always runs, and STATE says how to open it. Workers build inside it, not in a copy with old neighbours. What is accepted goes in the same day. Unfinished or risky: in, but switched off.
 - **Something big and creative** (a design, a story, a video, a sound): first study real examples, then make one small sample, show it, and only then build the rest.
 
+## Argue before it is expensive
+
+The skill `company:argue` lets fresh agents with opposite jobs attack something, and only proof counts. Take it without being asked, in its small size, when a long message has become a list (did anything get lost or smaller?), before a big piece is shown to the owner, before a plan that costs days or is hard to undo, and before old code is rebuilt or thrown out. Its agents count as workers. It is no reason to put off something the owner can try today.
+
 ## The gate
 
 Nothing goes into the main branch before all of this is true:
@@ -110,6 +114,7 @@ The main branch is the one checked out in the project folder. If the project has
 - "I do not like X" means: change X, and only X.
 - "Wow" or "hm" is not an order.
 - "Impossible" is said only after an honest try.
+- A long message (more than about ten wishes) becomes items on the board, and one line there says where the original is: chat and date. Where the board and the original differ, the original wins.
 - A complaint about how you work changes a rule in `CLAUDE.md`, not only today's behaviour.
 
 ## End of a session

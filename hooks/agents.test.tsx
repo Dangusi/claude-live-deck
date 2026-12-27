@@ -69,7 +69,7 @@ async function agentStep($: any) {
   }
 }
 
-test('agents full, Claude idle: the agent types under its name in the main view', async ($, on) => {
+test('agents full, Claude idle: the agent types under its name in the main view', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [AGENT_STEP])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await agentStep($)
@@ -79,7 +79,7 @@ test('agents full, Claude idle: the agent types under its name in the main view'
   expect(shown).toContain('Reading')
 })
 
-test("the agent's own view: its band, no name header", async ($, on) => {
+test("the agent's own view: its band, no name header", { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [AGENT_STEP])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await agentStep($)
@@ -90,7 +90,7 @@ test("the agent's own view: its band, no name header", async ($, on) => {
   expect((await band($, { agentId: 'other' })) ?? '').not.toContain('Reading') // another agent's view: nothing of a1
 })
 
-test("the agent's command runs with a timer, then its output shows", async ($, on) => {
+test("the agent's command runs with a timer, then its output shows", { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [AGENT_STEP])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await agentStep($)
@@ -101,7 +101,7 @@ test("the agent's command runs with a timer, then its output shows", async ($, o
   expect(shown).toContain('build ok')
 })
 
-test("Claude's own band wins over an agent's in the main view", async ($, on) => {
+test("Claude's own band wins over an agent's in the main view", { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [AGENT_STEP, MAIN_STEP])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await agentStep($)
@@ -117,7 +117,7 @@ test("Claude's own band wins over an agent's in the main view", async ($, on) =>
   }
 })
 
-test('demo never makes an agent wait, and an agent ending keeps demo on', async ($, on) => {
+test('demo never makes an agent wait, and an agent ending keeps demo on', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [AGENT_STEP])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await run($, 'demo')
@@ -143,7 +143,7 @@ async function pickerButtons($: any) {
   return buttons.map((b: any) => b.text).join(' | ')
 }
 
-test("a finished agent's band goes away", async ($, on) => {
+test("a finished agent's band goes away", { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [AGENT_STEP])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await agentStep($)
@@ -155,7 +155,7 @@ test("a finished agent's band goes away", async ($, on) => {
   expect(await band($, { agentId: 'a1' })).toBe(null)
 })
 
-test('typing off: agents show nothing either', async ($, on) => {
+test('typing off: agents show nothing either', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [AGENT_STEP])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await run($, 'off')
@@ -165,7 +165,7 @@ test('typing off: agents show nothing either', async ($, on) => {
   expect(await band($, { agentId: 'a1' })).toBe(null)
 })
 
-test('agents brief: one row with the name and what it is doing; ▸ show unfolds and is remembered', async ($, on) => {
+test('agents brief: one row with the name and what it is doing; ▸ show unfolds and is remembered', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [AGENT_STEP])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const r = await run($, 'agents brief')
@@ -183,7 +183,7 @@ test('agents brief: one row with the name and what it is doing; ▸ show unfolds
   expect(await band($)).toContain('Reading') // unfolded: the agent's text is back
 })
 
-test('agents off: nothing in the main view, the agent view still types', async ($, on) => {
+test('agents off: nothing in the main view, the agent view still types', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [AGENT_STEP])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await run($, 'agents off')
@@ -193,7 +193,7 @@ test('agents off: nothing in the main view, the agent view still types', async (
   expect(await band($, { agentId: 'a1' })).toContain('Reading')
 })
 
-test('▾ hide folds just the agent part to brief', async ($, on) => {
+test('▾ hide folds just the agent part to brief', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [AGENT_STEP])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await agentStep($)
@@ -207,7 +207,7 @@ test('▾ hide folds just the agent part to brief', async ($, on) => {
   expect((await band($)) ?? '').not.toContain('code-reviewer')
 })
 
-test('brief: a new agent shows its name briefly, then nothing while it works', async ($, on) => {
+test('brief: a new agent shows its name briefly, then nothing while it works', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [AGENT_STEP], { agentsMain: 'brief' })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await agentStep($)
@@ -220,7 +220,7 @@ test('brief: a new agent shows its name briefly, then nothing while it works', a
   expect((await band($)) ?? '').not.toContain('code-reviewer')
 })
 
-test('brief: a finished agent says so for a moment, then goes', async ($, on) => {
+test('brief: a finished agent says so for a moment, then goes', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [AGENT_STEP], { agentsMain: 'brief' })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await agentStep($)

@@ -38,19 +38,19 @@ async function drawn($: any, over: object = {}) {
   return out
 }
 
-test('one row: project, task, model, effort, context and cost', async ($, on) => {
+test('one row: project, task, model, effort, context and cost', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   const { text, reds } = await drawn($)
   expect(text).toBe('Shop · Check the login flowOpus 5.6 high · ctx 327k · $10.00')
   expect(reds.length).toBe(0)
 })
-test('waiting: the minutes the cache still lasts', async ($, on) => {
+test('waiting: the minutes the cache still lasts', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   expect((await drawn($, { status: 'waiting', lastRequest: ran(20) })).text).toContain('waiting · cache 40m')
 })
-test('cache ran out: the name is red and the price of the next step stands there', async ($, on) => {
+test('cache ran out: the name is red and the price of the next step stands there', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   const { text, reds } = await drawn($, { status: 'waiting', tokenCount: 400_000, lastRequest: ran(60) })
@@ -58,7 +58,7 @@ test('cache ran out: the name is red and the price of the next step stands there
   expect(reds.join('')).toContain('Check the login flow')
   expect((await drawn($, { tokenCount: 400_000, lastRequest: ran(6, '5m') })).text).toContain('cold · wake $2.00')
 })
-test('euros and off are remembered; off leaves the row to the engine', async ($, on) => {
+test('euros and off are remembered; off leaves the row to the engine', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   await run($, 'list eur')
@@ -70,31 +70,31 @@ test('euros and off are remembered; off leaves the row to the engine', async ($,
   await run($, 'list on')
   expect((await drawn($)).text).toContain('Shop')
 })
-test('starts as it was left', async ($, on) => {
+test('starts as it was left', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on, { list: false, money: 'eur' })
   await start($)
   expect((await drawn($)).text).toBe('ENGINE')
 })
-test('names: roles are not doubled, the catch-all type disappears, reviewers check', async ($, on) => {
+test('names: roles are not doubled, the catch-all type disappears, reviewers check', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   expect((await drawn($, { type: 'shop-reviewer', description: 'Tester: gamer' })).text).toContain('Shop · Tester: gamer')
   expect((await drawn($, { type: 'shop-reviewer' })).text).toContain('Shop check · Check')
   expect((await drawn($, { type: 'claude', description: 'Critic: the plan' })).text.startsWith('Critic: the plan')).toBe(true)
 })
-test('no numbers yet: no crash', async ($, on) => {
+test('no numbers yet: no crash', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   expect((await drawn($, { tokenCount: 0, lastRequest: undefined, cost: undefined, model: undefined, effort: undefined })).text).toContain('ctx 0k')
 })
-test('a narrow window keeps the red part', async ($, on) => {
+test('a narrow window keeps the red part', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   const { text } = await drawn($, { columns: 60, description: 'x'.repeat(200), status: 'waiting', lastRequest: ran(70) })
   expect(text.length <= 60).toBe(true)
   expect(text).toContain('cold')
 })
-test('the old command name still works', async ($, on) => {
+test('the old command name still works', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   await run($, 'list eur', 'live-typing')

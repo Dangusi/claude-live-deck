@@ -28,6 +28,20 @@ That is all. No form to fill in. (The plants have one, but it is short.)
 | `only one worker` | one worker it is |
 | `I don't like the green` | changes the green, and only the green |
 
+## It argues with itself
+
+You type fast and want twelve things. Claude writes a neat list of ten. Nobody notices.
+
+```
+/company:argue did you catch everything I said?
+```
+
+A fresh agent becomes your lawyer. It reads what you really typed, not the summary, and holds it against the result. In our own first run on a finished film it checked 69 wishes: 3 were missing and 8 had been quietly watered down.
+
+It also works on an idea, on a prompt (two versions run, a blind judge picks) and on old code (one accuses, one defends). Two rounds at most. Works without a company too. The agents cost tokens like any other worker, so the default is one.
+
+To find your words it reads the chat file that Claude Code keeps on your computer. It sends nothing anywhere.
+
 ## What you get
 
 One folder, `company/`, with plain text files. You can read them. You do not have to.

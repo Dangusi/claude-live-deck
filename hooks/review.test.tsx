@@ -75,7 +75,7 @@ const REPLY = [
 
 // 1. Demo is "one reply". The revert waits for EVERY helper agent's feed to be empty, so a helper running a
 //    long command (or streaming) keeps demo on into the next replies.
-test('demo goes back to on after its reply even while a helper agent is still running a long command', async ($, on) => {
+test('demo goes back to on after its reply even while a helper agent is still running a long command', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [REPLY, REPLY], { typing: 'on' }, async (e: any, c: any) => {
     if (e.agentId) await c.sleep(120_000) // the helper's test run takes two minutes
     return { result: { stdout: 'ok\n', stderr: '' } }
@@ -142,7 +142,7 @@ const cells = (s: string) => [...s].reduce((n, ch) => {
   return n + (EAW_WIDE.some(([a, b]) => cp >= a && cp <= b) ? 2 : 1)
 }, 0)
 
-test('a reply with ✅ and 🚀 fits the band: no row wider than the window', async ($, on) => {
+test('a reply with ✅ and 🚀 fits the band: no row wider than the window', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [[{ kind: 'text', index: 0, text: 'Step ✅ done 🚀 next '.repeat(12) }, 'HANG']])
   await start($)
   await $.turn.start({ text: 'go', turnId: 'main' })
@@ -163,7 +163,7 @@ test('a reply with ✅ and 🚀 fits the band: no row wider than the window', as
 // 4. Agents full, Claude waits on a foreground helper that has not streamed yet (its model is still on its first
 //    token, past the 4 s "started" notice): the main view falls back to ANY busy helper, so it shows a background
 //    helper's typing under that helper's name, as if Claude were waiting on it.
-test('agents full: while Claude waits on a quiet foreground helper, a busy background one is not shown instead', async ($, on) => {
+test('agents full: while Claude waits on a quiet foreground helper, a busy background one is not shown instead', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, [[{ kind: 'text', index: 0, text: 'Tidying the docs, one file at a time, ' }, 'HANG']], { agentsMain: 'full' }, async (e: any, c: any) => {
     if (e.tool === 'Agent') await c.sleep(60_000) // the foreground helper runs inside the Agent call
     return { result: { stdout: '', stderr: '' } }

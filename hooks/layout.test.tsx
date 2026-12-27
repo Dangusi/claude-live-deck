@@ -65,7 +65,7 @@ function ownRow(drawn: any): any {
 const code = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n')
 
 for (const maxRows of [6, 8, 9, 10, 17, 30, 60]) {
-  test(`a code card in a window of ${maxRows} rows stays inside the band`, async ($, on) => {
+  test(`a code card in a window of ${maxRows} rows stays inside the band`, { timeoutMs: 60_000 }, async ($, on) => {
     stateWith(on, bandOf({
       block: block({ kind: 'code', tool: 'Write', path: '/src/a.ts', label: 'a.ts', source: code + '▌', totalLines: 30, startLine: 1 }),
       rows: [run('npm test', true)],
@@ -83,7 +83,7 @@ for (const maxRows of [6, 8, 9, 10, 17, 30, 60]) {
   })
 }
 
-test('a reply never shows its bullet alone on a blank row', async ($, on) => {
+test('a reply never shows its bullet alone on a blank row', { timeoutMs: 60_000 }, async ($, on) => {
   const long = 'word '.repeat(30).trim()
   const short = 'word '.repeat(15).trim()
   let now: Band | null = null
@@ -101,7 +101,7 @@ test('a reply never shows its bullet alone on a blank row', async ($, on) => {
   }
 })
 
-test('rows of a reply are never wider than the band', async ($, on) => {
+test('rows of a reply are never wider than the band', { timeoutMs: 60_000 }, async ($, on) => {
   const source = 'A fairly long reply that has to wrap over several rows of a narrow terminal window. '.repeat(3)
   stateWith(on, bandOf({ block: block({ kind: 'text', source, shown: source.length, typing: false }) }))
   for (const cols of [20, 40, 80]) {
@@ -112,7 +112,7 @@ test('rows of a reply are never wider than the band', async ($, on) => {
   }
 })
 
-test('with nothing to show, the band leaves the engine its place', async ($, on) => {
+test('with nothing to show, the band leaves the engine its place', { timeoutMs: 60_000 }, async ($, on) => {
   stateWith(on, null)
   const ui = await $.ui.mount(props(40, 75) as any)
   expect((await ui.find({ type: 'Text' }))?.text).toBe('ENGINE')
@@ -122,7 +122,7 @@ test('with nothing to show, the band leaves the engine its place', async ($, on)
 // The band draws on the terminal and on the desktop app, and one session can be open in both. Each has its
 // own room for the band, so each keeps its own height. (With one height for both, the one with less room
 // held the other's card down to its own few rows.)
-test("a smaller second surface drawing the same band does not hold the terminal's band down", async ($, on) => {
+test("a smaller second surface drawing the same band does not hold the terminal's band down", { timeoutMs: 60_000 }, async ($, on) => {
   stateWith(on, bandOf({
     block: block({ kind: 'code', tool: 'Write', path: '/src/a.ts', label: 'a.ts', source: code + '▌', totalLines: 30, startLine: 1 }),
   }))

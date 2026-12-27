@@ -1,68 +1,156 @@
 # live-deck
 
-**See what Claude Code is doing, what it costs, and which agent you should not wake up.**
+**Claude Code goes quiet. This shows what it's doing.**
 
-A mod for the Claude Code terminal: live typing, a status bar, an agent list with cost and cache timers, and snow.
+```
+claude plugin install live-deck --marketplace Dangusi/claude-live-deck
+```
 
-![live-deck: live typing, status bar, agent list and snow](docs/live-deck.gif)
+Paste it in a terminal, press Enter, open Claude. Free.
 
-## Take only what you want
+![live-deck in a real session: Claude types code, two helper agents, the status bar, snow](docs/live-deck.gif)
 
-Four parts, one install. Each works alone, and what you switch off does not show.
+## Five parts. Take the ones you like.
 
-| Part | What it does | Only this one |
+| | | Only this one |
 |---|---|---|
-| **[Live typing](#live-typing)** | Replies, thinking, code and commands type out while they are being written | `/live-deck only typing` |
-| **[Status bar](#status-bar)** | Model, context, cache, limits, weekly resets, cost and total on one line | `/live-deck only bar` |
-| **[Agent list](#agent-list)** | Every agent with its task, context, cost and cache. Red = expensive to wake | `/live-deck only list` |
-| **[Snow](#snow)** | Falls behind the text, never on it | `/live-deck only snow` |
+| **Typing** | Claude goes quiet. Is it dead? Now you can watch it type. | `/live-deck only typing` |
+| **Bar** | How full its head is, how much limit you burned, roughly what it cost. | `/live-deck only bar` |
+| **Agents** | Every helper with a price tag. Red = its memory went cold,<br>and waking it pays for everything again. | `/live-deck only list` |
+| **Snow** | It snows behind your text. No reason. (Fullscreen only.) | `/live-deck only snow` |
+| **Guard** | Tells an agent to wrap up before it gets expensive.<br>Off until you want it. | `/live-deck guard on` |
 
-Mix them as you like: `/live-deck only typing snow`. Everything: `/live-deck full`. Change your mind any time.
+Everything but the guard: `/live-deck full`. Changed your mind: `/live-deck`.
 
-## Install
+## Short questions
 
-At the Claude Code prompt:
+**Does it touch my settings?** No. Installing adds the plugin; the mod itself only draws. The one exception is the guard, if you switch it on: it talks to your agents.
+
+**Does it send anything anywhere?** No. The numbers stay on your computer.
+
+**I already have a status line.** It asks: keep yours, show both, or use this one.
+
+**How do I get rid of it?** `claude plugin uninstall live-deck`, and Claude Code looks as before.
+
+## Also here: company
+
+Run your project like a small company. You are the owner, Claude is the CEO: it hires workers, checks them and writes everything down. Next week you say `resume` and it goes on. New: `/company:argue`, Claude argues with itself about your idea, your prompt or your old code, and checks whether it caught everything you said. Take the mod, this, or both:
+
+```
+claude plugin install company --marketplace Dangusi/claude-live-deck
+```
+
+[How it works](company-plugin/README.md)
+
+## Long answers
+
+For people who read. All six of you. Click a line, it opens.
+
+<details>
+<summary><b>Installing, slowly</b></summary>
+
+<br>
+
+From a terminal: `claude plugin install live-deck --marketplace Dangusi/claude-live-deck`.
+
+Or at the Claude Code prompt:
 
 ```
 /plugin install live-deck --marketplace Dangusi/claude-live-deck
 ```
 
-Answer `y` to add the marketplace, pick a scope, then run `/reload-plugins` or start a new session. From a shell: `claude plugin install live-deck --marketplace Dangusi/claude-live-deck`.
+Answer `y` to add the marketplace, pick a scope, then run `/reload-plugins` or start a new session.
 
 The first start asks how much you want to see:
 
-![First start: simple or full](docs/first-start.gif)
+![First start: simple, full, or choose the parts](docs/first-start.gif)
 
 - **Simple:** only the live typing. Came just for that? Press Enter and you are done.
-- **Full:** everything.
+- **Full:** everything but the guard, which stays off until you ask for it.
 - **Let me choose:** tick the parts you want.
 
-If you already have a status line, it asks what to do with it: keep yours, show both, or use this one.
+If you already have a status line, it asks what to do with it: keep yours, show both, or use this one. Your own comes back with `/live-deck bar mine`.
 
-> **Your settings are never edited.** The mod only draws. Your own status line comes back with `/live-deck bar mine`, and everything is as before once you uninstall it: `/plugin uninstall live-deck`.
+Your settings are never edited. Everything is as before once you uninstall it, also from inside Claude Code: `/plugin uninstall live-deck`.
 
-## Live typing
+**Coming from live-typing?** That was this mod's name until 1.5.1. Uninstall it, then install live-deck; `/live-typing` still works as a command.
+
+</details>
+
+<details>
+<summary><b>Typing: what you see and how to slow it down</b></summary>
+
+<br>
 
 What Claude writes appears letter by letter, right where it will stay, so the text never jumps when it is done: the reply, its thinking, the code it writes and the commands it runs, with the last lines of their output.
 
 - `/live-deck demo` types the next reply slowly enough to follow, then goes back to normal.
 - `/live-deck agents full` also shows what a helper agent is typing while Claude waits for it; `brief` only says when one starts and finishes.
 - `/live-deck off` and `/live-deck on` switch it.
+- It also works in the desktop app. The bar, the agent list and the snow are for the terminal.
+- In very long fullscreen chats (over 500 replies) the typing moves to the band above the prompt.
 
-## Status bar
+</details>
+
+<details>
+<summary><b>Bar: every sign on it, explained</b></summary>
+
+<br>
+
+Model, context, cache, limits, weekly resets, cost and total on one line.
 
 ![The status bar, explained](docs/status-bar.png)
 
 - **Pace mark `│`:** how much of the window has gone by. If the green runs past it, you are using your limit faster than it refills.
 - **Weekly resets `✓○○○`:** tell it when you bought your plan, `/live-deck plan 2026-01-15`. Bought on a reset day? Add the time: `/live-deck plan 2026-01-15 16:50`.
 - **`Σ` total:** every session on this computer since you installed the mod, counted on this computer only. Add what you spent before with `/live-deck spent 250`.
-- Limits only show on plans that report them. In a narrow window the least important parts leave first.
+- **Several computers?** If you add them up yourself, write `{ "usd": 1234.5 }` to `~/.claude/live-deck-total.json` and the bar shows that instead.
+- **Limits** only show on plans that report them. In a narrow window the least important parts leave first.
+- **Prices are estimates** at API list prices. On a subscription they show how fast your limit goes, not what you pay. Euros use a fixed, rough rate.
 
-## Agent list
+</details>
+
+<details>
+<summary><b>Agents: the list, explained</b></summary>
+
+<br>
+
+Every agent with its task, context, cost and cache. Red = expensive to wake.
 
 ![The agent list, explained](docs/agent-list.png)
 
-### Why "cold" matters
+Under the status bar, one dim line for the agents that are finished:
+
+```
+✓ resting: Rita 189k 45m · Login fix 58k 12m · +2
+```
+
+Name, context, and the minutes its memory still lasts. Until then a follow-up question is cheap. When the time is up it leaves the line, and there is nothing you have to do. The name is what stands before the colon in the agent's task ("Rita: write the tests"). Too narrow a window, no line.
+
+**`waiting for its job 21m`:** the agent is done, but a background command it started still runs. Claude Code keeps it in the list until that ends.
+
+</details>
+
+<details>
+<summary><b>Guard: what it says to your agents</b></summary>
+
+<br>
+
+An agent sends its whole context again at every step, so a big one makes every small step expensive. The guard steps in at four moments. The main conversation never gets a limit:
+
+- **At the limit** (500k tokens unless you choose another): the agent is told to finish its step, write down where it is, report and stop. One that began changing files late gets more room, at most 1.6 times the limit. If its model holds less, it is told when 80 % of that is full. It is told, not cut off; while the guard is on, one sentence in its task says that such a message is real. From half the limit on, one that only reads and changes nothing is told to read less.
+- **Waking a cold one over 200k:** the message is not sent. Claude gets the reason and the price, and can send it again with `WAKE ANYWAY:` and why.
+- **New work for one over 350k:** it goes through, with a hint that a big job is cheaper in a fresh agent.
+- **A forgotten background job:** an agent that is finished, but whose job still runs after 10 minutes, is mentioned once to whoever started it.
+
+`/live-deck guard on` starts it, `/live-deck guard 300k` sets another limit (100k at least), `/live-deck guard off` stops it.
+
+</details>
+
+<details>
+<summary><b>Why red costs money</b></summary>
+
+<br>
 
 An agent sends its whole context to the model again at **every step**. Claude keeps a ready copy of it, the prompt cache, so that this is cheap. But the copy runs out: after 5 minutes by default for agents, or after 1 hour. The next step then pays for the whole context again.
 
@@ -82,7 +170,18 @@ So for an agent with 400k tokens of context that waits 20 minutes for a slow tes
 | 5-minute copy: gone, saved again | 400k x 1.25 = **500k** |
 | 1-hour copy: still there | 400k x 0.05 = **20k** |
 
-### What I measured
+To give your agents the 1-hour copy, put this into `~/.claude/settings.json` (the mod does not do it for you):
+
+```json
+{ "subagentPromptCacheTtl": "1h" }
+```
+
+</details>
+
+<details>
+<summary><b>Wake it or start a fresh one? What I measured</b></summary>
+
+<br>
 
 From 406 of my own agents in 12 sessions, replayed at list prices:
 
@@ -97,13 +196,14 @@ From 406 of my own agents in 12 sessions, replayed at list prices:
 | 400k | 800k | start a fresh one from its notes |
 | 600k | 1,200k | start a fresh one from its notes |
 
-Your numbers will differ. To give your agents the 1-hour copy, put this into `~/.claude/settings.json` (the mod does not do it for you):
+Your numbers will differ.
 
-```json
-{ "subagentPromptCacheTtl": "1h" }
-```
+</details>
 
-## Snow
+<details>
+<summary><b>Snow: a serious look</b></summary>
+
+<br>
 
 It falls behind the interface and only shows where the screen is empty, so it never covers a word.
 
@@ -113,49 +213,39 @@ It falls behind the interface and only shows where the screen is empty, so it ne
 
 It needs the fullscreen layout (`"tui": "fullscreen"`). Claude Code has some snow of its own in winter; `/snow` turns that off.
 
-## Commands
+</details>
+
+<details>
+<summary><b>All commands</b></summary>
+
+<br>
 
 `/live-deck` opens the settings: arrows to move, Enter to choose, Esc to close. Or directly:
 
 ```
-/live-deck simple | full                       only the typing, or everything
-/live-deck only typing | list | bar | snow     just these parts (one or more)
+/live-deck simple | full                       only the typing, or everything but the guard
+/live-deck only typing | list | bar | snow     just these parts (one or more; guard works too)
 /live-deck on | off | demo                     live typing (demo: one slow reply)
 /live-deck agents full | brief | off           agents' live typing in the main view
 /live-deck list on | off | usd | eur           the agent list, and the currency
 /live-deck bar mine | both | replace | off     the status bar beside your own
+/live-deck guard on | off | 500k               tells agents to stop before they get expensive
 /live-deck snow on | off
 /live-deck plan 2026-01-15 [16:50]             when you bought your plan, for the weekly resets
 /live-deck spent 250                           dollars spent before this mod, added to the total
 ```
 
-Everything is remembered for new sessions.
+Parts can be mixed: `/live-deck only typing snow`. Each works alone, and what you switch off does not show. Everything is remembered for new sessions.
 
-## Good to know
+</details>
 
-- **Prices are estimates** at API list prices. On a subscription they show how fast your limit goes, not what you pay. Euros use a fixed, rough rate.
-- **Private:** the mod sends nothing anywhere. Its numbers come from Claude Code and stay on your computer.
-- **Own total:** if you add up several computers yourself, write `{ "usd": 1234.5 }` to `~/.claude/live-deck-total.json` and the bar shows that instead.
-- The status bar, the agent list and the snow are for the terminal. The live typing also works in the desktop app.
-- In very long fullscreen chats (over 500 replies) the typing moves to the band above the prompt.
-- **Coming from live-typing?** That was this mod's name until 1.5.1. Uninstall it, then install live-deck; `/live-typing` still works as a command.
+<details>
+<summary><b>What is real in the pictures</b></summary>
 
-The two explained pictures are drawn with made-up projects; the others are recorded in a real session.
+<br>
 
-## Also here: company
+The two explained pictures (bar and agent list) are drawn with made-up projects. The other terminal pictures are recorded in a real session.
 
-Run your project like a small company. You are the owner, Claude is the CEO: it hires workers, checks them and writes everything down. Next week you say `resume` and it goes on. Take the mod, this, or both:
+</details>
 
-```
-claude plugin install company --marketplace Dangusi/claude-live-deck
-```
-
-[How it works](company-plugin/README.md)
-
-## Bugs and ideas
-
-[Open an issue](https://github.com/Dangusi/claude-live-deck/issues).
-
-## License
-
-MIT
+[Bugs and ideas](https://github.com/Dangusi/claude-live-deck/issues) · MIT License

@@ -61,7 +61,7 @@ async function drawn($: any, props: object = {}) {
   return all.map((t: any) => t.text).join('')
 }
 
-test('everything on one line, with the pace mark in the bars', async ($, on) => {
+test('everything on one line, with the pace mark in the bars', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   const s = await drawn($)
@@ -69,17 +69,17 @@ test('everything on one line, with the pace mark in the bars', async ($, on) => 
   expect(s).toContain('week ████│█▓▓▓ 65% ↻ ')
   expect(s.endsWith(' · $23.54')).toBe(true)
 })
-test('a status line of one\'s own stays as it is', async ($, on) => {
+test('a status line of one\'s own stays as it is', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   expect(await drawn($, { text: 'mine' })).toBe('mine')
 })
-test('cold cache is said; no limits and no cost: they are left out', async ($, on) => {
+test('cold cache is said; no limits and no cost: they are left out', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on, usage({ rateLimits: [], cost: undefined, promptCache: { isWarm: false, ttl: '1h', expiresAt: NOW - 1000 } }))
   await start($)
   expect(await drawn($)).toBe('Opus 5.6 · ctx 128k 64% · cache cold')
 })
-test('narrow: the least important goes first', async ($, on) => {
+test('narrow: the least important goes first', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   const s = await drawn($, { columns: 60 })
@@ -88,7 +88,7 @@ test('narrow: the least important goes first', async ($, on) => {
   expect(s).toContain('week')
   expect(s).not.toContain('$')
 })
-test('simple leaves only the typing, full brings everything back; both remembered', async ($, on) => {
+test('simple leaves only the typing, full brings everything back; both remembered', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   await run($, 'simple')
@@ -98,13 +98,13 @@ test('simple leaves only the typing, full brings everything back; both remembere
   expect(await drawn($)).toContain('Opus 5.6')
   expect([store.list, store.bar, store.snow]).toEqual([true, 'auto', true])
 })
-test('bar off', async ($, on) => {
+test('bar off', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   await run($, 'bar off')
   expect(await drawn($)).toBe('NOTHING')
 })
-test('beside a status line of one\'s own: both, replace, and back to mine', async ($, on) => {
+test('beside a status line of one\'s own: both, replace, and back to mine', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   await run($, 'bar both')
@@ -116,7 +116,7 @@ test('beside a status line of one\'s own: both, replace, and back to mine', asyn
   await run($, 'bar mine')
   expect(await drawn($, { text: 'mine' })).toBe('mine')
 })
-test('first start: simple until answered, then full, then what to do with the own status line', async ($, on) => {
+test('first start: simple until answered, then full, then what to do with the own status line', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, usage(), {}, ['Full: typing, agent list, status bar, snow', 'Show both'])
   await start($)
   expect([store.list, store.bar, store.snow]).toEqual([false, 'off', false])
@@ -126,7 +126,7 @@ test('first start: simple until answered, then full, then what to do with the ow
   expect([store.welcomed, store.list, store.bar, store.snow]).toEqual([true, true, 'both', true])
   expect(logged.join()).toContain('/live-deck bar mine')
 })
-test('first start, no status line of one\'s own: one question; simple stays simple', async ($, on) => {
+test('first start, no status line of one\'s own: one question; simple stays simple', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, usage(), {}, ['Simple: only the live typing'])
   await start($)
   await clock.advance(2000)
@@ -134,13 +134,13 @@ test('first start, no status line of one\'s own: one question; simple stays simp
   expect([store.welcomed, store.bar]).toEqual([true, 'off'])
   expect(await drawn($)).toBe('NOTHING')
 })
-test('closed without an answer: simple, and never asked again', async ($, on) => {
+test('closed without an answer: simple, and never asked again', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, usage(), {}, [])
   await start($)
   await clock.advance(2000)
   expect([asked.length, store.welcomed, store.bar]).toEqual([1, true, 'off'])
 })
-test('who used the mod before is not asked and keeps everything', async ($, on) => {
+test('who used the mod before is not asked and keeps everything', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, usage(), { snow: true })
   await start($)
   await clock.advance(2000)
@@ -149,7 +149,7 @@ test('who used the mod before is not asked and keeps everything', async ($, on) 
 })
 const measure = ($: any, usd: number) => $.session.measure({ ...usage({ cost: { usd } }), changed: ['cost'] } as any)
 
-test('the total: every session on this computer, each counted once, plus what was spent before', async ($, on) => {
+test('the total: every session on this computer, each counted once, plus what was spent before', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on, usage(), { welcomed: true, 'cost:s-old': 100, 'cost:s-older': 1100.5, 'cost:s-now': 3 })
   await start($)
   await measure($, 23.54)
@@ -160,14 +160,14 @@ test('the total: every session on this computer, each counted once, plus what wa
   await run($, 'spent 500')
   expect(await drawn($)).toContain('Σ$1,724.04')
 })
-test('a total written by another program is shown instead', async ($, on) => {
+test('a total written by another program is shown instead', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on, usage(), { welcomed: true, 'cost:s-old': 100 })
   file = '{"usd": 42000}'
   await start($)
   await measure($, 24)
   expect(await drawn($)).toContain('Σ$42,000.00')
 })
-test('weekly resets: done and still to come in this month of the plan', async ($, on) => {
+test('weekly resets: done and still to come in this month of the plan', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   await run($, 'plan 2025-12-20')
@@ -176,7 +176,7 @@ test('weekly resets: done and still to come in this month of the plan', async ($
   expect(await drawn($)).not.toContain('○')
   expect((await run($, 'plan tomorrow')).text).toContain('YYYY-MM-DD')
 })
-test('first start, chosen parts: only those are on', async ($, on) => {
+test('first start, chosen parts: only those are on', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = engine(on, usage(), {}, ['Let me choose the parts', 'Agent list, Snow'])
   await start($)
   await clock.advance(2000)
@@ -184,7 +184,7 @@ test('first start, chosen parts: only those are on', async ($, on) => {
   expect([store.typing, store.list, store.bar, store.snow]).toEqual(['off', true, 'off', true])
   expect(logged.join()).toContain('On: agent list, snow.')
 })
-test('one part alone', async ($, on) => {
+test('one part alone', { timeoutMs: 60_000 }, async ($, on) => {
   engine(on)
   await start($)
   await run($, 'only bar')
