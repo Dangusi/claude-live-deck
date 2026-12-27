@@ -4,6 +4,8 @@ Your project, run like a small company. **You are the owner. Claude is the CEO.*
 
 You close the chat. Next week you open a new one and say `resume`. It knows what stands and goes on.
 
+<img src="../docs/company.gif" width="640" alt="Three steps. You type /company and what you want. Two workers with names appear, Mia and Ben. Later you type resume, and Claude knows what each of them finished and what is missing.">
+
 ## Start
 
 ```

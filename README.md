@@ -8,19 +8,48 @@ claude plugin install live-deck --marketplace Dangusi/claude-live-deck
 
 Paste it in a terminal, press Enter, open Claude. Free.
 
-![live-deck in a real session: Claude types code, two helper agents, the status bar, snow](docs/live-deck.gif)
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/side-by-side-phone.gif">
+  <img src="docs/side-by-side.gif" alt="The same question at the same second, twice. Claude Code alone: an empty screen and a counter. With live-deck: the code appears letter by letter.">
+</picture>
 
 ## Five parts. Take the ones you like.
 
-| | | Only this one |
-|---|---|---|
-| **Typing** | Claude goes quiet. Is it dead? Now you can watch it type. | `/live-deck only typing` |
-| **Bar** | How full its head is, how much limit you burned, roughly what it cost. | `/live-deck only bar` |
-| **Agents** | Every helper with a price tag. Red = its memory went cold,<br>and waking it pays for everything again. | `/live-deck only list` |
-| **Snow** | It snows behind your text. No reason. (Fullscreen only.) | `/live-deck only snow` |
-| **Guard** | Tells an agent to wrap up before it gets expensive.<br>Off until you want it. | `/live-deck guard on` |
+### Typing
+
+Claude goes quiet. Is it dead? Now you can watch it type. Only this: `/live-deck only typing`
+
+<img src="docs/typing.gif" width="640" alt="Claude's answer appears letter by letter">
+
+### Bar
+
+One line under your chat, always there. Only this: `/live-deck only bar`
+
+<img src="docs/bar.png" width="640" alt="The status bar and its three important numbers: how full its head is, how much of your weekly limit is used, what this chat cost, roughly">
+
+### Agents
+
+Every helper (agent) Claude sends off, with a price tag. Red = its memory went cold. Only this: `/live-deck only list`
+
+<img src="docs/agents.gif" width="640" alt="Three helpers with their cost. The memory of one counts down from 4 minutes to 0, then its row turns red: cold, waking it costs 1.84 euros">
+
+### Snow
+
+It snows behind your text. No reason. (Fullscreen only.) Only this: `/live-deck only snow`
+
+<img src="docs/snow.gif" width="640" alt="Snow falls behind a chat. Question: why is it snowing in my terminal? Claude: Probably a snow-effect program running.">
+
+### Guard
+
+A helper that has read too much makes every small step expensive. The guard tells it to write down where it is and stop, so that a fresh one can go on. Off until you want it: `/live-deck guard on`
+
+<img src="docs/guard.gif" width="640" alt="A helper grows past 500k tokens and its number turns red. The guard tells it: finish this step, write down where you are, report and stop.">
+
+### All of it
 
 Everything but the guard: `/live-deck full`. Changed your mind: `/live-deck`.
+
+![A real session with everything on: Claude types code, two helpers with their prices, the bar, snow](docs/live-deck.gif)
 
 ## Short questions
 
@@ -34,7 +63,13 @@ Everything but the guard: `/live-deck full`. Changed your mind: `/live-deck`.
 
 ## Also here: company
 
-Run your project like a small company. You are the owner, Claude is the CEO: it hires workers, checks them and writes everything down. Next week you say `resume` and it goes on. New: `/company:argue`, Claude argues with itself about your idea, your prompt or your old code, and checks whether it caught everything you said. Take the mod, this, or both:
+Run your project like a small company. You are the owner, Claude is the CEO: it hires workers, checks them and writes everything down.
+
+<img src="docs/company.gif" width="640" alt="Three steps. You type /company and what you want. Two workers with names appear, Mia and Ben. Later you type resume, and Claude knows what each of them finished and what is missing.">
+
+New: `/company:argue`. Fresh Claudes pick holes in your idea, your prompt or your old code. Or they go through what you typed and look for what was forgotten.
+
+Take the mod, this, or both:
 
 ```
 claude plugin install company --marketplace Dangusi/claude-live-deck
@@ -207,9 +242,7 @@ Your numbers will differ.
 
 It falls behind the interface and only shows where the screen is empty, so it never covers a word.
 
-| Empty chat | Full chat |
-|---|---|
-| ![Snow in an empty chat](docs/snow-empty.gif) | ![Snow behind a full chat](docs/snow-full.gif) |
+![Snow in an empty chat](docs/snow-empty.gif)
 
 It needs the fullscreen layout (`"tui": "fullscreen"`). Claude Code has some snow of its own in winter; `/snow` turns that off.
 
@@ -244,7 +277,13 @@ Parts can be mixed: `/live-deck only typing snow`. Each works alone, and what yo
 
 <br>
 
-The two explained pictures (bar and agent list) are drawn with made-up projects. The other terminal pictures are recorded in a real session.
+Recorded in real sessions, at real speed: side by side, typing, snow, everything together, company, the first start, and the bar with its three numbers. What was done to them:
+
+- Some show only a part of the window. Where the snow is not the point, it was taken out.
+- Side by side is two sessions with the same question, lined up at the same second.
+- Company is two sessions, put together from their rows, with the waiting cut out. "Next week" was the same evening.
+
+Not recorded: the helpers in the agent and guard pictures, and everything in the two explained pictures in the long answers, are made up. In the moving ones the rows and the guard's words come from the mod's own code, and a minute passes in half a second.
 
 </details>
 
