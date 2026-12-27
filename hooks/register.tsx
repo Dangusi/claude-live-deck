@@ -4,6 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { AgentsMain, Band, BarMode, BlockView, Mode, Money, PickerGroup, RunRow } from '../types'
 import { REDRAW_MS, registerAgentList } from './agentlist.js'
 import { afterTool, GUARD_DEFAULT, GUARD_MAX, GUARD_MIN, hintJobs, limitFault, parseLimit, registerGuard, ruleAt } from './guard.js'
+import { READ_MS, readJobs, registerJobs } from './measured.js'
 import { noteEnd, noteJob, noteStart, noteStep } from './resting.js'
 import { newSnow, SNOW_MS, snowCells, stepSnow } from './snow.js'
 import type { Snow } from './snow.js'
@@ -1043,6 +1044,7 @@ export const register: Register = (on, options) => {
   registerAgentList(on, options)
   registerStatusBar(on, options)
   registerGuard(on, options)
+  registerJobs(on, options)
 
   on('session.start', async ($, e, next) => {
     // Also runs on a reload, which starts this module's state over: drop a band the old code left mid-typing.
@@ -1102,6 +1104,8 @@ export const register: Register = (on, options) => {
     demoUsed = now === 'demo' // a reload mid-demo (module variables start over): the demo still ends after this reply
     $.clock.every(REDRAW_MS, () => $.ui.invalidate('ui.render'))
     $.clock.every(REDRAW_MS, () => void hintJobs($).catch(() => {}))
+    void readJobs($).catch(() => {})
+    $.clock.every(READ_MS, () => void readJobs($).catch(() => {}))
     await $.command.register({ name: 'live-typing', description: 'The old name of /live-deck', isHidden: true, immediate: true })
     await $.command.register({
       name: 'live-deck',

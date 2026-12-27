@@ -1,6 +1,7 @@
 import { atom, read } from 'claude-code'
 import type { Register } from 'claude-code'
 
+import { drawnJobs } from './measured.js'
 import { INK, modelName, price } from './memory.js'
 import type { Piece } from './memory.js'
 import { drawnRest } from './resting.js'
@@ -9,7 +10,7 @@ import type { Money } from '../types'
 
 // The status bar under the prompt. A status line of one's own (a `statusLine` command) stays unless the person
 // chose otherwise; this mod only draws and never edits a setting, so `/live-deck bar mine` brings theirs back.
-// Under it, one dim line of the agents that rest (resting.ts); it belongs to the agent list and is there without the bar.
+// Under it, one line of the jobs another tool measures (measured.ts), and one dim line of the agents that rest (resting.ts); it belongs to the agent list and is there without the bar.
 // "Opus 5.6 high · ctx 643k 64% · cache 58m · 5h ████│▓▓▓ 47% · week █████│▒▒ 65% ↻ Thu 15:00 ✓○○○ · $23.54 Σ$1,240"
 
 const listOn = atom({ plugin: 'live-deck', key: 'list' } as const, true)
@@ -137,11 +138,21 @@ export const registerStatusBar: Register = (on) => {
     const isBoth = own && mode === 'both'
     const hasBar = !(mode === 'off' || e.props.isManaged || (own && mode === 'auto') || e.props.maxRows < (isBoth ? 2 : 1))
     const hasOwn = own && (isBoth || !hasBar)
-    // the resting line takes only a row nobody else needs
+    // the lines under it take only rows nobody else needs
     const taken = (hasBar ? 1 : 0) + (hasOwn ? e.props.text!.trimEnd().split('\n').length : 0)
-    const rest = e.props.maxRows > taken && (await read($, listOn)) ? await drawnRest($, e.props.columns - 2) : ''
-    if (!hasBar && !rest) return next(e)
+    const jobs = e.props.maxRows > taken ? await drawnJobs($, e.props.columns - 2) : []
+    const rest = e.props.maxRows > taken + (jobs.length ? 1 : 0) && (await read($, listOn)) ? await drawnRest($, e.props.columns - 2) : ''
+    if (!hasBar && !jobs.length && !rest) return next(e)
     const { Box, Text } = $.ui.resolve(e)
+    const jobsRow = jobs.length ? (
+      <Box key="jobs">
+        {jobs.map((b, i) => (
+          <Text key={`j${i}`} color={INK[b.color ?? 'grey']} wrap="truncate-end">
+            {b.text}
+          </Text>
+        ))}
+      </Box>
+    ) : null
     const restRow = rest ? (
       <Text key="resting" color={INK.grey} wrap="truncate-end">
         {rest}
@@ -151,6 +162,7 @@ export const registerStatusBar: Register = (on) => {
       return (
         <Box flexDirection="column">
           {own ? await next(e) : null}
+          {jobsRow}
           {restRow}
         </Box>
       )
@@ -169,10 +181,11 @@ export const registerStatusBar: Register = (on) => {
         ])}
       </Box>
     )
-    if (!isBoth && !rest) return bar
+    if (!isBoth && !jobs.length && !rest) return bar
     return (
       <Box flexDirection="column">
         {bar}
+        {jobsRow}
         {restRow}
         {isBoth ? await next(e) : null}
       </Box>

@@ -47,8 +47,8 @@ export function left(a: Agent, now: number): number | undefined {
 }
 export const isCold = (a: Agent, now: number) => (left(a, now) ?? 1) <= 0
 
-/** `jobSince`: its turn ended, and a background job of its own runs since then. */
-export function pieces(a: Agent, now: number, money: Money, jobSince?: number): Piece[] {
+/** `jobSince`: its turn ended, and a background job of its own runs since then; `isJobShown`: its row names the job. */
+export function pieces(a: Agent, now: number, money: Money, jobSince?: number, isJobShown = false): Piece[] {
   const id = a.lastRequest?.model ?? a.model
   const effort = a.lastRequest?.effort ?? a.effort
   const out: Piece[] = []
@@ -56,7 +56,7 @@ export function pieces(a: Agent, now: number, money: Money, jobSince?: number): 
   const n = a.tokenCount
   out.push({ text: `ctx ${Math.floor(n / 1000)}k`, color: n >= 500_000 ? 'red' : n >= 300_000 ? 'yellow' : 'green', drop: 4 })
   if (a.cost) out.push({ text: price(a.cost.usd, money), color: 'green', drop: 3 })
-  if (a.status === 'waiting') {
+  if (a.status === 'waiting' && !isJobShown) {
     const ran = jobSince === undefined ? 0 : Math.floor((now - jobSince) / 60_000)
     out.push(jobSince === undefined ? { text: 'waiting', drop: 2 } : { text: `waiting for its job${ran > 0 ? ` ${ran}m` : ''}`, drop: 3.5 })
   }

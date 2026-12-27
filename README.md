@@ -162,6 +162,8 @@ Under the status bar, one dim line for the agents that are finished:
 
 Name, context, and the minutes its memory still lasts. Until then a follow-up question is cheap. When the time is up it leaves the line, and there is nothing you have to do. The name is what stands before the colon in the agent's task ("Rita: write the tests"). Too narrow a window, no line.
 
+**Running jobs:** if a tool of yours measures them, it can write `~/.claude/live-deck-jobs.json`. Then each job shows in the row of the agent that started it (`render 1.3 cores`), and a line under the bar shows the whole computer. The mod itself measures nothing. The format stands at the top of [`hooks/measured.ts`](hooks/measured.ts).
+
 **`waiting for its job 21m`:** the agent is done, but a background command it started still runs. Claude Code keeps it in the list until that ends.
 
 </details>
