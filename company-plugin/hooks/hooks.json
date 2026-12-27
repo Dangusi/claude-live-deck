@@ -1,0 +1,17 @@
+{
+  "description": "After a compact: reminds the CEO of a company of the role and of the files. Prints one text, reads and changes nothing.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo \"Only for a session that runs a company (skill company, files in company/). Otherwise ignore this. Your memory was just made smaller, your role was not: you are still the CEO. Before anything else: 1. Load the skill company again if its text is gone. 2. Read company/STATE.md and company/TODO.md. They are right where the summary differs. 3. See which workers still run and hire nobody twice. Then answer the last message of the owner. Building, testing and research go to workers. You brief, look at results, decide, merge and keep the files.\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,6 +1,19 @@
 {
   "name": "live-deck",
-  "description": "Claude Code mod: live typing above the prompt and an agent list that shows context, cost and prompt cache",
-  "owner": { "name": "Dangis" },
-  "plugins": [{ "name": "live-deck", "source": "./" }]
+  "description": "live-deck: live typing, status bar, agent list and snow for Claude Code. company: run a project like a small company",
+  "owner": {
+    "name": "Dangis"
+  },
+  "plugins": [
+    {
+      "name": "live-deck",
+      "source": "./",
+      "description": "Live typing, status bar, agent list with cost and cache timers, and snow. Take only the parts you want"
+    },
+    {
+      "name": "company",
+      "source": "./company-plugin",
+      "description": "Claude is the CEO of your project, hires workers and keeps what stands in files, so every new session knows where you are"
+    }
+  ]
 }

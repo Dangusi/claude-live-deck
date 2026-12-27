@@ -142,6 +142,16 @@ Everything is remembered for new sessions.
 
 The two explained pictures are drawn with made-up projects; the others are recorded in a real session.
 
+## Also here: company
+
+Run your project like a small company. You are the owner, Claude is the CEO: it hires workers, checks them and writes everything down. Next week you say `resume` and it goes on. Take the mod, this, or both:
+
+```
+claude plugin install company --marketplace Dangusi/claude-live-deck
+```
+
+[How it works](company-plugin/README.md)
+
 ## Bugs and ideas
 
 [Open an issue](https://github.com/Dangusi/claude-live-deck/issues).
