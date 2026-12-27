@@ -9,9 +9,6 @@ export const spawned: any[] = []
 export const appended: any[] = [] // rows put into a conversation
 export let asked: any[] = []
 export let logged: string[] = []
-export const files: { jobs?: unknown } = {} // jobs: what stands in live-deck-jobs.json; absent: no such file
-export const reads = { jobs: 0 }
-export const written: { path: string; at: number }[] = [] // files the mod wrote
 type Step = { tokens: number; ttl?: '5m' | '1h' }
 
 export function engine(on: any, saved: Record<string, unknown> = {}, answers: string[] = []) {
@@ -20,9 +17,6 @@ export function engine(on: any, saved: Record<string, unknown> = {}, answers: st
   sent.length = 0
   spawned.length = 0
   appended.length = 0
-  delete files.jobs
-  reads.jobs = 0
-  written.length = 0
   asked = []
   logged = []
   const listed = new Map<string, any>()
@@ -34,15 +28,6 @@ export function engine(on: any, saved: Record<string, unknown> = {}, answers: st
   on('command.register', (_: any, e: any) => ({ value: { command: e.name } }))
   on('ui.invalidate', () => ({ value: undefined }))
   on('ui.log', (_: any, e: any) => (logged.push(e.text), { value: undefined }))
-  on('session.id', () => ({ value: 's-now' }))
-  on('session.info', () => ({ value: { transcriptPath: 'C:\\Users\\me\\.claude\\projects\\C--shop\\s-now.jsonl' } }))
-  on('fs.write', (_: any, e: any) => (written.push({ path: String(e.path).replace(/\\/g, '/'), at: clock.now() }), { value: undefined }))
-  on('fs.read', (_: any, e: any) => {
-    const isJobs = String(e.path).endsWith('live-deck-jobs.json')
-    if (isJobs) reads.jobs++
-    if (!isJobs || files.jobs === undefined) return { deny: 'no such file' }
-    return { value: typeof files.jobs === 'string' ? files.jobs : JSON.stringify(files.jobs) }
-  })
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('session.usage', () => ({ value: { startedAt: NOW, context: { tokens: 10_000, window: 200_000, percent: 5 }, rateLimits: [] } }))
   on('session.model', () => ({ value: 'claude-opus-5-6' }))
@@ -109,21 +94,17 @@ export async function endWaiting($: any, w: World, id: string, running: string[]
   await $.turn.complete({ turnId: `t-${id}`, answer: 'done', reason: 'answer', agentId: id })
 }
 /** Its row in the agent list. */
-export const rowOf = async ($: any, w: World, id: string, columns = 140): Promise<string> => (await rowInks($, w, id, columns)).map((t) => t.text).join('')
-/** The same in pieces, with their colours. */
-export async function rowInks($: any, w: World, id: string, columns = 140): Promise<{ text: string; color?: string; back?: string }[]> {
+export async function rowOf($: any, w: World, id: string, columns = 140): Promise<string> {
   const props = { tokenSamples: [], label: '', startTime: NOW, cwd: '/x', rowIds: [id], columns, isHidden: false, kind: 'local_agent', ...w.listed.get(id) }
   const ui = await $.ui.mount({ plugin: 'live-deck', surface: 'terminal', component: 'AgentRow', requestId: id, props })
   const all = await ui.findAll({ type: 'Text' })
   await ui.unmount()
-  return all.map((t: any) => ({ text: t.text, color: t.props?.color, back: t.props?.backgroundColor }))
+  return all.map((t: any) => t.text).join('')
 }
 export const send = ($: any, to: string, message: string, over: object = {}) => $.tool.call({ tool: 'SendMessage', tool_use_id: `u${++calls}`, to, message, ...over })
-export const bar = async ($: any, props: object = {}): Promise<string[]> => (await inks($, props)).map((t) => t.text)
-/** The same with the colour of each piece. */
-export async function inks($: any, props: object = {}): Promise<{ text: string; color?: string; back?: string }[]> {
+export async function bar($: any, props: object = {}): Promise<string[]> {
   const ui = await $.ui.mount({ plugin: 'live-deck', surface: 'terminal', component: 'StatusLine', requestId: 'statusLine', props: { text: null, isManaged: false, isWorking: false, maxRows: 5, columns: 120, ...props } })
   const all = await ui.findAll({ type: 'Text' })
   await ui.unmount()
-  return all.map((t: any) => ({ text: t.text, color: t.props?.color, back: t.props?.backgroundColor }))
+  return all.map((t: any) => t.text)
 }

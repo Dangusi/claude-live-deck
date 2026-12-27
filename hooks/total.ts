@@ -21,12 +21,6 @@ let isReading = false
 
 const amount = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0)
 
-/** Where Claude Code keeps its files (~/.claude); '' when not known. */
-export async function claudeFolder($: EngineInterface): Promise<string> {
-  // <the Claude folder>/projects/<project>/<session>.jsonl
-  return /^(.*)[\\/]projects[\\/][^\\/]+[\\/][^\\/]+$/.exec((await $.session.info()).transcriptPath)?.[1] ?? ''
-}
-
 async function reread($: EngineInterface, now: number) {
   if (isReading || now - readAt < REREAD_MS) return
   isReading = true
@@ -40,7 +34,8 @@ async function reread($: EngineInterface, now: number) {
     // keep what was read last
   }
   try {
-    const root = await claudeFolder($)
+    // <the Claude folder>/projects/<project>/<session>.jsonl
+    const root = /^(.*)[\\/]projects[\\/][^\\/]+[\\/][^\\/]+$/.exec((await $.session.info()).transcriptPath)?.[1]
     const file = root ? (JSON.parse(await $.fs.read(`${root}/${FILE}`)) as { usd?: unknown }) : undefined
     fromFile = file ? amount(file.usd) || undefined : undefined
   } catch {

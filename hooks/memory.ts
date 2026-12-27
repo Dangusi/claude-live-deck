@@ -16,7 +16,6 @@ const INPUT: Record<string, number> = {
 const LONG: Record<string, number> = { 'haiku-5-5': 0.5 } // the one model that costs more for a prompt over 100,000 tokens
 // The inks, as plain terminal colours: Claude Code draws the words "green" or "red" in muted shades of its own.
 export const INK = { red: '#c50f1f', yellow: '#c19c00', green: '#13a10e', cyan: '#61d6d6', blue: '#3a96dd', grey: '#767676' }
-export const TRACK = '#3a3a3a' // the empty part of a load bar
 export type Ink = keyof typeof INK
 export type Piece = { text: string; color?: Ink; drop: number } // drop: 1 goes first when narrow
 export type Agent = {
@@ -48,8 +47,8 @@ export function left(a: Agent, now: number): number | undefined {
 }
 export const isCold = (a: Agent, now: number) => (left(a, now) ?? 1) <= 0
 
-/** `jobSince`: its turn ended, and a background job of its own runs since then; `isJobShown`: its row names the job. */
-export function pieces(a: Agent, now: number, money: Money, jobSince?: number, isJobShown = false): Piece[] {
+/** `jobSince`: its turn ended, and a background job of its own runs since then. */
+export function pieces(a: Agent, now: number, money: Money, jobSince?: number): Piece[] {
   const id = a.lastRequest?.model ?? a.model
   const effort = a.lastRequest?.effort ?? a.effort
   const out: Piece[] = []
@@ -57,7 +56,7 @@ export function pieces(a: Agent, now: number, money: Money, jobSince?: number, i
   const n = a.tokenCount
   out.push({ text: `ctx ${Math.floor(n / 1000)}k`, color: n >= 500_000 ? 'red' : n >= 300_000 ? 'yellow' : 'green', drop: 4 })
   if (a.cost) out.push({ text: price(a.cost.usd, money), color: 'green', drop: 3 })
-  if (a.status === 'waiting' && !isJobShown) {
+  if (a.status === 'waiting') {
     const ran = jobSince === undefined ? 0 : Math.floor((now - jobSince) / 60_000)
     out.push(jobSince === undefined ? { text: 'waiting', drop: 2 } : { text: `waiting for its job${ran > 0 ? ` ${ran}m` : ''}`, drop: 3.5 })
   }
