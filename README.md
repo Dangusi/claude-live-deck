@@ -6,12 +6,18 @@ A mod for the Claude Code terminal: live typing, a status bar, an agent list wit
 
 ![live-deck: live typing, status bar, agent list and snow](docs/live-deck.gif)
 
-| | |
-|---|---|
-| **Live typing** | Replies, thinking, code and commands type out letter by letter while they are being written |
-| **Status bar** | Model, context, cache, limits, weekly resets, cost and total on one line |
-| **Agent list** | Every agent with its task, model, context, cost and cache. Red = waking it is expensive |
-| **Snow** | Falls behind the text, never on it |
+## Take only what you want
+
+Four parts, one install. Each works alone, and what you switch off does not show.
+
+| Part | What it does | Only this one |
+|---|---|---|
+| **[Live typing](#live-typing)** | Replies, thinking, code and commands type out while they are being written | `/live-deck only typing` |
+| **[Status bar](#status-bar)** | Model, context, cache, limits, weekly resets, cost and total on one line | `/live-deck only bar` |
+| **[Agent list](#agent-list)** | Every agent with its task, context, cost and cache. Red = expensive to wake | `/live-deck only list` |
+| **[Snow](#snow)** | Falls behind the text, never on it | `/live-deck only snow` |
+
+Mix them as you like: `/live-deck only typing snow`. Everything: `/live-deck full`. Change your mind any time.
 
 ## Install
 
@@ -27,12 +33,23 @@ The first start asks how much you want to see:
 
 ![First start: simple or full](docs/first-start.gif)
 
-- **Simple:** only the live typing.
-- **Full:** everything. If you already have a status line, it asks what to do with it: keep yours, show both, or use this one.
+- **Simple:** only the live typing. Came just for that? Press Enter and you are done.
+- **Full:** everything.
+- **Let me choose:** tick the parts you want.
+
+If you already have a status line, it asks what to do with it: keep yours, show both, or use this one.
 
 > **Your settings are never edited.** The mod only draws. Your own status line comes back with `/live-deck bar mine`, and everything is as before once you uninstall it: `/plugin uninstall live-deck`.
 
-## The status bar
+## Live typing
+
+What Claude writes appears letter by letter, right where it will stay, so the text never jumps when it is done: the reply, its thinking, the code it writes and the commands it runs, with the last lines of their output.
+
+- `/live-deck demo` types the next reply slowly enough to follow, then goes back to normal.
+- `/live-deck agents full` also shows what a helper agent is typing while Claude waits for it; `brief` only says when one starts and finishes.
+- `/live-deck off` and `/live-deck on` switch it.
+
+## Status bar
 
 ![The status bar, explained](docs/status-bar.png)
 
@@ -41,7 +58,7 @@ The first start asks how much you want to see:
 - **`Σ` total:** every session on this computer since you installed the mod, counted on this computer only. Add what you spent before with `/live-deck spent 250`.
 - Limits only show on plans that report them. In a narrow window the least important parts leave first.
 
-## The agent list
+## Agent list
 
 ![The agent list, explained](docs/agent-list.png)
 
@@ -86,7 +103,7 @@ Your numbers will differ. To give your agents the 1-hour copy, put this into `~/
 { "subagentPromptCacheTtl": "1h" }
 ```
 
-## The snow
+## Snow
 
 It falls behind the interface and only shows where the screen is empty, so it never covers a word.
 
@@ -102,6 +119,7 @@ It needs the fullscreen layout (`"tui": "fullscreen"`). Claude Code has some sno
 
 ```
 /live-deck simple | full                       only the typing, or everything
+/live-deck only typing | list | bar | snow     just these parts (one or more)
 /live-deck on | off | demo                     live typing (demo: one slow reply)
 /live-deck agents full | brief | off           agents' live typing in the main view
 /live-deck list on | off | usd | eur           the agent list, and the currency

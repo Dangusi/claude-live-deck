@@ -98,7 +98,7 @@ const wordOf = <T,>(table: Record<string, T>, w: unknown): T | undefined =>
   typeof w === 'string' && Object.prototype.hasOwnProperty.call(table, w) ? table[w] : undefined
 const whatOf = <T extends string>(list: { value: T; what: string }[], v: T) => list.find((o) => o.value === v)?.what ?? ''
 const USAGE =
-  'Use /live-deck simple | full, /live-deck on | off | demo, /live-deck agents full | brief | off, /live-deck list on | off | usd | eur, /live-deck bar mine | both | replace | off, or /live-deck snow on | off; /live-deck alone opens the picker.'
+  'Use /live-deck simple | full, /live-deck only PARTS, /live-deck on | off | demo, /live-deck agents full | brief | off, /live-deck list on | off | usd | eur, /live-deck bar mine | both | replace | off, or /live-deck snow on | off; /live-deck alone opens the picker.'
 
 async function setAgentsMain($: EngineInterface, v: AgentsMain) {
   await update($, agentsMain, () => v)
@@ -148,13 +148,17 @@ async function setMoney($: EngineInterface, v: Money) {
   }
 }
 
-// Everything at once: simple = the typing alone, full = all of it (a status line of one's own stays).
-async function setAll($: EngineInterface, full: boolean) {
-  await setTyping($, 'on')
-  await setList($, full)
-  await setBar($, full ? 'auto' : 'off')
-  await setSnow($, full)
+// The four parts; each works alone. simple = the typing, full = all of them (a status line of one's own stays).
+const PARTS = { typing: 'Live typing', list: 'Agent list', bar: 'Status bar', snow: 'Snow' }
+type Part = keyof typeof PARTS
+const ALL_PARTS = Object.keys(PARTS) as Part[]
+async function setParts($: EngineInterface, parts: readonly Part[]) {
+  await setTyping($, parts.includes('typing') ? 'on' : 'off')
+  await setList($, parts.includes('list'))
+  await setBar($, parts.includes('bar') ? 'auto' : 'off')
+  await setSnow($, parts.includes('snow'))
 }
+const setAll = ($: EngineInterface, full: boolean) => setParts($, full ? ALL_PARTS : ['typing'])
 
 // The first start ever: nothing stored yet. Simple until the person has answered, so that nothing surprises them.
 async function isFirstStart($: EngineInterface): Promise<boolean> {
@@ -170,24 +174,32 @@ async function isFirstStart($: EngineInterface): Promise<boolean> {
 
 const SIMPLE = 'Simple: only the live typing'
 const FULL = 'Full: typing, agent list, status bar, snow'
+const CHOOSE = 'Let me choose the parts'
 const KEEP_MINE = 'Keep mine'
 const SHOW_BOTH = 'Show both'
 const USE_BAR = "Use live-deck's"
 
 async function welcome($: EngineInterface) {
   try {
-    const how = await $.ui.ask('live-deck is installed. How much would you like to see?', { header: 'live-deck', options: [SIMPLE, FULL] })
+    const how = await $.ui.ask('live-deck is installed. How much would you like to see?', { header: 'live-deck', options: [SIMPLE, FULL, CHOOSE] })
     await $.store.set(WELCOME_STORE_KEY, true)
-    if (how !== FULL) {
+    if (how === CHOOSE) {
+      const said = await $.ui.ask('Which parts would you like?', { header: 'Parts', options: ALL_PARTS.map((p) => PARTS[p]), multiSelect: true })
+      const parts = ALL_PARTS.filter((p) => said.includes(PARTS[p]))
+      await setParts($, parts)
+      if (!parts.includes('bar')) {
+        $.ui.log(`On: ${parts.map((p) => PARTS[p].toLowerCase()).join(', ') || 'nothing'}. /live-deck opens the settings, where every part can be switched.`)
+        return
+      }
+    } else if (how !== FULL) {
       $.ui.log('Simple it is. /live-deck full switches the rest on, /live-deck opens all settings.')
       return
-    }
-    await setAll($, true)
+    } else await setAll($, true)
     if (hasOwnLine()) {
       const line = await $.ui.ask('You already have a status line. What should happen to it? (Your settings are never edited: you can go back any time.)', { header: 'Status line', options: [KEEP_MINE, SHOW_BOTH, USE_BAR] })
       await setBar($, line === SHOW_BOTH ? 'both' : line === USE_BAR ? 'replace' : 'auto')
     }
-    $.ui.log(`Everything is on. /live-deck simple leaves only the typing, ${hasOwnLine() ? '/live-deck bar mine shows your own status line alone, ' : ''}/live-deck opens all settings.`)
+    $.ui.log(`${how === FULL ? 'Everything is on' : 'Your parts are on'}. /live-deck simple leaves only the typing, ${hasOwnLine() ? '/live-deck bar mine shows your own status line alone, ' : ''}/live-deck opens all settings.`)
   } catch {
     // closed without an answer: it stays simple and does not ask again
     try {
@@ -1023,7 +1035,7 @@ export const register: Register = (on, options) => {
     await $.command.register({
       name: 'live-deck',
       description: 'Live typing, the agent list and the snow: no argument opens the settings picker',
-      argumentHint: '[simple|full], [on|off|demo], [agents full|brief|off], [list on|off|usd|eur], [bar mine|both|replace|off], [plan YYYY-MM-DD], [spent AMOUNT] or [snow on|off]',
+      argumentHint: '[simple|full], [only typing|list|bar|snow], [on|off|demo], [agents full|brief|off], [list on|off|usd|eur], [bar mine|both|replace|off], [plan YYYY-MM-DD], [spent AMOUNT] or [snow on|off]',
       immediate: true, // switching off (or on) works in the middle of a long reply too
     })
     return next(e)
@@ -1137,6 +1149,12 @@ export const register: Register = (on, options) => {
       if (v === undefined) return unknown(want)
       await setSnow($, v)
       return { text: `Snow: ${v ? 'on' : 'off'}.` }
+    }
+    if (first === 'only') {
+      const parts = ALL_PARTS.filter((p) => words.slice(1).includes(p))
+      if (parts.length === 0 || parts.length !== new Set(words.slice(1)).size) return { text: 'Use /live-deck only with the parts you want: typing, list, bar, snow. For example /live-deck only bar, or /live-deck only typing snow.' }
+      await setParts($, parts)
+      return { text: `On: ${parts.map((p) => PARTS[p].toLowerCase()).join(', ')}. Everything else is off.` }
     }
     if (first === 'simple' || first === 'full') {
       await setAll($, first === 'full')

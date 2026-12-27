@@ -1,6 +1,6 @@
 {
   "name": "live-deck",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Claude's work types out live above the prompt, a status bar and an agent list show context, limits, cost and prompt cache, and snow falls behind the text",
   "author": { "name": "Dangis" },
   "license": "MIT",

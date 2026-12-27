@@ -10,7 +10,10 @@ const WRITE: Record<string, [number, number]> = {
   'claude-opus-5-6': [5, 8], 'claude-opus-5-5': [5, 8], 'claude-sonnet-5-6': [2.5, 4], 'claude-sonnet-5-5': [2.5, 4],
   'claude-fable-5-2': [10, 16], 'claude-haiku-5-5': [0.125, 0.2],
 }
-export type Piece = { text: string; color?: 'red' | 'yellow' | 'green' | 'cyan'; drop: number } // drop: 1 goes first when narrow
+// The inks, as plain terminal colours: Claude Code draws the words "green" or "red" in muted shades of its own.
+export const INK = { red: '#c50f1f', yellow: '#c19c00', green: '#13a10e', cyan: '#61d6d6', blue: '#3a96dd', grey: '#767676' }
+export type Ink = keyof typeof INK
+export type Piece = { text: string; color?: Ink; drop: number } // drop: 1 goes first when narrow
 export type Agent = {
   status: string; tokenCount: number; model?: string; effort?: string | number
   lastRequest?: { at: number; model: string; effort?: string | number; cacheTtl?: '5m' | '1h' }

@@ -1,7 +1,7 @@
 import { atom, read } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import { fit, isCold, pieces } from './memory.js'
+import { fit, INK, isCold, pieces } from './memory.js'
 
 // The agent list under the prompt: who it is, its task, and on the same row its model, context, cost and cache.
 // "Reviewer · Check the login flow     Opus 5.6 high · ctx 327k · $7.96 · waiting · cache 39m"; an agent whose
@@ -55,7 +55,7 @@ export const registerAgentList: Register = (on) => {
     const now = await $.clock.now()
     const task = oneLine(p.description)
     const who = whoOf(p.type, task)
-    const red = isCold(p, now) ? ('red' as const) : undefined
+    const red = isCold(p, now) ? INK.red : undefined
     const width = Math.max(20, (p.columns ?? 100) - (p.parentId ? 2 : 0))
     const numbers = fit(pieces(p, now, await read($, money)), Math.max(9, width - 24))
     const length = numbers.map((n) => n.text).join(' · ').length
@@ -65,13 +65,13 @@ export const registerAgentList: Register = (on) => {
     return (
       <Box width={width}>
         <Box width={nameWidth}>
-          {head ? <Text color={red ?? 'cyan'}>{head}</Text> : null}
+          {head ? <Text color={red ?? INK.blue}>{head}</Text> : null}
           <Text bold color={red}>
             {title}
           </Text>
         </Box>
         {numbers.map((n, i) => (
-          <Text key={`n${i}`} color={n.color} dimColor={!n.color}>
+          <Text key={`n${i}`} color={INK[n.color ?? 'grey']}>
             {(i ? ' · ' : '') + n.text}
           </Text>
         ))}

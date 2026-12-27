@@ -33,7 +33,7 @@ const run = ($: any, args: string, command = 'live-deck') =>
 async function drawn($: any, over: object = {}) {
   const ui = await $.ui.mount({ plugin: 'live-deck', surface: 'terminal', component: 'AgentRow', requestId: 'a1', props: row(over) })
   const all = await ui.findAll({ type: 'Text' })
-  const out = { text: all.map((t: any) => t.text).join(''), reds: all.filter((t: any) => t.props?.color === 'red').map((t: any) => t.text) }
+  const out = { text: all.map((t: any) => t.text).join(''), reds: all.filter((t: any) => t.props?.color === '#c50f1f').map((t: any) => t.text) }
   await ui.unmount()
   return out
 }

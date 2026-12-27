@@ -1,14 +1,14 @@
 import { atom, read } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import { modelName, price } from './memory.js'
+import { INK, modelName, price } from './memory.js'
 import type { Piece } from './memory.js'
 import { note, total } from './total.js'
 import type { Money } from '../types'
 
 // The status bar under the prompt. A status line of one's own (a `statusLine` command) stays unless the person
 // chose otherwise; this mod only draws and never edits a setting, so `/live-deck bar mine` brings theirs back.
-// "Opus 5.6 high · ctx 643k 64% · cache 58m · 5h ████│▒▒▒ 47% · week █████│▒▒ 65% ↻ Thu 15:00 ✓○○○ · $23.54 Σ$1,240"
+// "Opus 5.6 high · ctx 643k 64% · cache 58m · 5h ████│▓▓▓ 47% · week █████│▒▒ 65% ↻ Thu 15:00 ✓○○○ · $23.54 Σ$1,240"
 
 const barMode = atom({ plugin: 'live-deck', key: 'bar' } as const, 'auto')
 
@@ -49,7 +49,7 @@ export function meter(used: number, resetsAt: number | undefined, windowMs: numb
   for (let i = 0; i < CELLS; i++) {
     if (i === mark) bits.push({ text: '│', bold: true })
     if (i < full) put('█', used >= 90 ? 'red' : 'green')
-    else put('▒')
+    else put('▓', 'grey')
   }
   return bits
 }
@@ -76,7 +76,7 @@ export function resets(bought: string, next: number, now: number): { done: numbe
 }
 
 export function groups(u: Usage, model: string, effort: string, now: number, m: Money, spent = 0, bought = ''): Group[] {
-  const out: Group[] = [{ bits: [{ text: modelName(model), color: 'cyan', bold: true }, ...(effort ? [{ text: ` ${effort}`, color: 'cyan' as const }] : [])], drop: 9 }]
+  const out: Group[] = [{ bits: [{ text: modelName(model), color: 'cyan', bold: true }, ...(effort ? [{ text: ` ${effort}`, color: 'blue' as const }] : [])], drop: 9 }]
   const { tokens, percent } = u.context
   if (tokens) {
     const color = (percent ?? 0) >= 80 ? 'red' : (percent ?? 0) >= 50 ? 'yellow' : 'green'
@@ -139,9 +139,9 @@ export const registerStatusBar: Register = (on) => {
     const bar = (
       <Box>
         {shown.flatMap((g, i) => [
-          ...(i ? [<Text key={`dot${i}`} dimColor>{' · '}</Text>] : []),
+          ...(i ? [<Text key={`dot${i}`} color={INK.grey}>{' · '}</Text>] : []),
           ...g.bits.map((b, k) => (
-            <Text key={`g${i}b${k}`} color={b.color} bold={b.bold} dimColor={!b.color && !b.bold}>
+            <Text key={`g${i}b${k}`} color={b.color ? INK[b.color] : b.bold ? undefined : INK.grey} bold={b.bold}>
               {b.text}
             </Text>
           )),
