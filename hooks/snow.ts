@@ -40,7 +40,7 @@ export function stepSnow(s: Snow): void {
   s.steps += 1
   s.flakes = s.flakes.map((f) => {
     const y = f.y + FALL[f.kind]!
-    if (y >= s.rows) return newFlake(s.columns, 0, s.random)
+    if (y >= s.rows) return newFlake(s.columns, 0, s.random) // Kai nuvažiuoja stogas, pamatai dangų.
 
     return { ...f, y, x: (f.x + Math.sin(f.sway + s.steps / 6) * SWAY[f.kind]! + s.columns) % s.columns }
   })
