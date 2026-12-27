@@ -140,7 +140,7 @@ Everything is remembered for new sessions.
 - In very long fullscreen chats (over 500 replies) the typing moves to the band above the prompt.
 - **Coming from live-typing?** That was this mod's name until 1.5.1. Uninstall it, then install live-deck; `/live-typing` still works as a command.
 
-The top picture and the two explained ones are drawn with made-up projects; the others are recorded in a real session.
+The two explained pictures are drawn with made-up projects; the others are recorded in a real session.
 
 ## Bugs and ideas
 
