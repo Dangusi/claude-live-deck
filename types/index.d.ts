@@ -64,6 +64,12 @@ export type Guarded = {
   jobs?: string[]
 }
 
+/** A command somebody sent: `owner` is the agent's id, '' for the main conversation; times in ms, `ended` absent while it runs. */
+export type SentCommand = { owner: string; text: string; at: number; ended?: number }
+
+/** What the jobs in the agents' rows need after a reload of the mod: the newest commands, shortened, and whose each job is. */
+export type JobLinks = { commands: SentCommand[]; owners: Record<string, string> }
+
 /** A tool call's state, as a row or as a code card's header. */
 export type RunRow = {
   tool: string
@@ -162,6 +168,8 @@ declare module 'claude-code' {
       guarded: Record<string, Guarded>
       /** Agents that finished, by id, the newest first; kept with the conversation. */
       resting: Record<string, Rested>
+      /** Empty as long as no other tool writes the jobs file. */
+      jobLinks: JobLinks
       /** The day the plan was bought (YYYY-MM-DD), for the weekly resets still to come; '' = not told. */
       plan: string
       /** The picker option the keyboard is on (`typing:on`, `agents:brief`, ...), '' for none. */

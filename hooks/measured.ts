@@ -1,6 +1,7 @@
-import { atom, read } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
+import type { JobLinks, SentCommand } from '../types'
 import type { Piece } from './memory.js'
 import { oneLine } from './names.js'
 import { claudeFolder } from './total.js'
@@ -16,7 +17,8 @@ import { claudeFolder } from './total.js'
 //                "waiting": "for a free core" }] }      only for a job that has not begun
 // A job stands in the row of the agent that started it, everything else on one line under the bar. The mod sees every
 // command of every agent, so it is sure when `command` stands in those of one agent only, sent before the job began and
-// not over by then. When it is not sure, no row claims the job.
+// not over by then. Where no command matches, a name does: "nora-render" is Nora's, if exactly one agent at work is called
+// so ("Nora: draws the film"). When it is not sure, no row claims the job.
 // While it can read the file the mod leaves a sign once a minute, live-deck-jobs/<session id> beside it: a writer that
 // shows the jobs itself can stop for the windows with a fresh sign. Old signs may be deleted.
 
@@ -27,6 +29,8 @@ const LOOK_EVERY = 6 // no file: looked for only every sixth time
 const SIGNS = 'live-deck-jobs'
 const SIGN_MS = 60_000
 const COMMANDS = 300 // remembered, the newest
+const KEPT = 50 // of them over a reload, each cut to TEXT characters
+const TEXT = 1000
 const NAME_CHARS = 24
 const CELLS = 6 // of a bar, each filled in eight steps
 const STEPS = ' ▏▎▍▌▋▊▉'
@@ -34,11 +38,12 @@ const BUSY = new Set(['pending', 'running', 'waiting', 'idle'])
 
 type Job = { key: string; name: string; since: number; cores?: number; command?: string; waiting?: string }
 export type Ink = Pick<Piece, 'text' | 'color'> & { isBar?: boolean }
-type Command = { owner: string; text: string; at: number; ended?: number } // owner '' = the main conversation
 
 const listOn = atom({ plugin: 'live-deck', key: 'list' } as const, true)
 
-let commands: Command[] = []
+const links = atom({ plugin: 'live-deck', key: 'jobLinks' } as const, { commands: [], owners: {} })
+
+let commands: SentCommand[] = []
 let jobs: Job[] = [] // of this session
 let pc: { name: string; share: number }[] = []
 let owners = new Map<string, string>() // job -> the agent that started it, '' for none; decided once
@@ -47,6 +52,7 @@ let signed = { id: '', at: -Infinity } // the last sign left
 let last = '' // what was read last, to draw only when it changed
 let isThere = false
 let looks = 0
+let restored: Promise<void> | undefined // after a reload the variables above start over
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined)
 // quotes, line breaks and `=` differ between a command as written and as it arrived
@@ -60,12 +66,23 @@ function has(text: string, part: string): boolean {
   return false
 }
 
-function ownerOf(j: Job): string {
-  if (!j.command) return ''
+const slug = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
+
+/** What each agent at work is called: the name it was given, and what stands before the colon of its task. */
+async function atWork($: EngineInterface): Promise<{ id: string; names: string[] }[]> {
+  return (await $.agent.list()).filter((a) => BUSY.has(a.status)).map((a) => {
+    const lead = /^([^:]{2,24}):/.exec(oneLine(a.description))?.[1]
+    return { id: a.id, names: [lead, a.name].map((n) => slug(n ?? '')).filter((n) => n.length > 1) }
+  })
+}
+
+function ownerOf(j: Job, agents: { id: string; names: string[] }[]): string {
   const began = j.since * 1000
   // one second of room: `since` may be rounded
-  const by = new Set(commands.filter((c) => c.at <= began + 1000 && (c.ended ?? Infinity) >= began - 1000 && has(c.text, j.command!)).map((c) => c.owner))
-  return by.size === 1 ? [...by][0]! : ''
+  const by = new Set(commands.filter((c) => j.command && c.at <= began + 1000 && (c.ended ?? Infinity) >= began - 1000 && has(c.text, j.command)).map((c) => c.owner))
+  if (by.size) return by.size === 1 ? [...by][0]! : ''
+  const called = agents.filter((a) => a.names.some((n) => slug(j.name).startsWith(`${n}-`)))
+  return called.length === 1 ? called[0]!.id : ''
 }
 
 function parse(text: string, session: string, now: number): boolean {
@@ -88,28 +105,51 @@ function parse(text: string, session: string, now: number): boolean {
   return true
 }
 
+async function restore($: EngineInterface) {
+  const was = (await read($, links).catch(() => undefined)) as Partial<JobLinks> | null | undefined
+  const sent = (Array.isArray(was?.commands) ? was.commands : []).filter((c) => typeof c?.owner === 'string' && typeof c.text === 'string' && typeof c.at === 'number')
+  commands = [...sent, ...commands]
+  const own = was?.owners && typeof was.owners === 'object' ? Object.entries(was.owners).filter(([, id]) => typeof id === 'string') : []
+  owners = new Map([...own, ...owners])
+}
+
+// The middle of a long command goes: what starts a job stands at its beginning or its end.
+const short = (s: string) => (s.length <= TEXT ? s : `${s.slice(0, TEXT / 2)} … ${s.slice(-TEXT / 2)}`)
+async function keep($: EngineInterface) {
+  if (!isThere) return
+  const now: JobLinks = { commands: commands.slice(-KEPT).map((c) => ({ ...c, text: short(c.text) })), owners: Object.fromEntries(owners) }
+  await update($, links, () => now).catch(() => {})
+}
+
 /** Reads the file again; draws only when something shown has changed. */
 export async function readJobs($: EngineInterface) {
   if (!isThere && looks++ % LOOK_EVERY) return
-  isThere = false
+  await (restored ??= restore($))
+  let found = false
   try {
     const root = await claudeFolder($)
     const id = await $.session.id()
     const at = await $.clock.now()
-    if (root) isThere = parse(await $.fs.read(`${root}/${FILE}`), id, at)
-    if (isThere && (id !== signed.id || at - signed.at >= SIGN_MS)) {
+    if (root) found = parse(await $.fs.read(`${root}/${FILE}`), id, at)
+    if (found && (id !== signed.id || at - signed.at >= SIGN_MS)) {
       signed = { id, at }
       void $.fs.write(`${root}/${SIGNS}/${id}`, '').catch(() => {}) // without it the writer goes on showing them itself
     }
   } catch {
     // no file, or one that is just being written
   }
-  if (!isThere) {
-    looks = 1
+  if (!found) {
+    looks = isThere ? 0 : 1 // just gone, or only being written: one more look at once
     jobs = []
     pc = []
   }
-  owners = new Map(jobs.map((j) => [j.key, owners.get(j.key) ?? ownerOf(j)]))
+  isThere = found
+  if (found) {
+    const isNew = jobs.some((j) => !owners.has(j.key))
+    const agents = isNew ? await atWork($).catch(() => []) : []
+    owners = new Map(jobs.map((j) => [j.key, owners.get(j.key) ?? ownerOf(j, agents)]))
+    if (isNew) await keep($)
+  }
   const now = jobs.length ? JSON.stringify([pc.map((x) => [x.name, percent(x.share)]), jobs.map((j) => [j.key, coresOf(j.cores), j.waiting])]) : ''
   if (now !== last) $.ui.invalidate('ui.render')
   last = now
@@ -141,27 +181,33 @@ function coresOf(n: number | undefined, width = 0): string {
 }
 const sum = (own: Job[]) => (own.some((j) => j.cores !== undefined) ? own.reduce((n, j) => n + (j.cores ?? 0), 0) : undefined)
 
+/** An agent's jobs as its row shows them: what runs, else what waits. */
+function shownOf(): Map<string, Job[]> {
+  const by = new Map<string, Job[]>()
+  for (const j of [...jobs.filter((x) => x.waiting === undefined), ...jobs.filter((x) => x.waiting !== undefined)]) {
+    const id = owners.get(j.key)
+    const own = by.get(id ?? '')
+    if (id && (!own || (own[0]!.waiting === undefined) === (j.waiting === undefined))) by.set(id, [...(own ?? []), j])
+  }
+  return by
+}
+
 /**
- * The running jobs that are surely an agent's own, for all agents, as they are drawn in a wide window and in ever
+ * The jobs that are surely an agent's own (what waits only where nothing of it runs), for all agents, as they are drawn in a wide window and in ever
  * narrower ones: with bar and cores, without the bar, the name alone. Names, bars and numbers stand under each other.
  */
 export function agentJobs(): { width: number; of: Map<string, Ink[]> }[] {
-  const by = new Map<string, Job[]>()
-  for (const j of jobs) {
-    const id = j.waiting === undefined ? owners.get(j.key) : ''
-    if (id) by.set(id, [...(by.get(id) ?? []), j])
-  }
-  const rows = [...by].map(([id, own]) => ({ id, name: own[0]!.name + (own.length > 1 ? ` +${own.length - 1}` : ''), cores: sum(own) }))
+  const rows = [...shownOf()].map(([id, own]) => ({ id, name: own[0]!.name + (own.length > 1 ? ` +${own.length - 1}` : ''), cores: sum(own), waits: own[0]!.waiting !== undefined }))
   if (rows.length === 0) return []
   const wide = Math.max(...rows.map((r) => r.name.length))
   const digits = Math.max(...rows.map((r) => r.cores?.toFixed(1).length ?? 0))
-  const forms: ((r: (typeof rows)[number]) => Ink[])[] = [
-    (r) => (r.cores === undefined ? [{ text: r.name }] : [{ text: `${r.name.padEnd(wide)} ${coresOf(r.cores, digits)}` }]),
-    (r) => [{ text: r.name }],
-  ]
-  if (threads) forms.unshift((r) => (r.cores === undefined ? [{ text: r.name }] : [{ text: `${r.name.padEnd(wide)} ` }, meter(Math.min(1, r.cores / threads!)), { text: ` ${coresOf(r.cores, digits)}` }]))
+  type Row = (typeof rows)[number]
+  const forms: ((r: Row, cores: string) => Ink[])[] = [(r, cores) => [{ text: `${r.name.padEnd(wide)} ${cores}` }], (r) => [{ text: r.name }]]
+  if (threads) forms.unshift((r, cores) => [{ text: `${r.name.padEnd(wide)} ` }, meter(Math.min(1, r.cores! / threads!)), { text: ` ${cores}` }])
+  const drawn = (r: Row, form: (typeof forms)[number]): Ink[] =>
+    r.waits ? [{ text: `${r.name.padEnd(wide)} waits` }] : r.cores === undefined ? [{ text: r.name }] : form(r, coresOf(r.cores, digits))
   return forms.map((form) => {
-    const of = new Map(rows.map((r) => [r.id, form(r)]))
+    const of = new Map(rows.map((r) => [r.id, drawn(r, form)]))
     return { width: Math.max(...[...of.values()].map(inkLength)), of }
   })
 }
@@ -171,7 +217,11 @@ export async function drawnJobs($: EngineInterface, room: number): Promise<Ink[]
   if (jobs.length === 0) return []
   const hasRows = await read($, listOn)
   const drawn = new Set(hasRows ? (await $.agent.list().catch(() => [])).filter((a) => a.hasRow && BUSY.has(a.status)).map((a) => a.id) : [])
-  const loose = jobs.filter((j) => j.waiting !== undefined || !drawn.has(owners.get(j.key) ?? ''))
+  const shown = shownOf()
+  const loose = jobs.filter((j) => {
+    const id = owners.get(j.key) ?? ''
+    return !drawn.has(id) || !shown.get(id)?.includes(j)
+  })
   const pieces = [...loose.filter((j) => j.waiting === undefined).map((j) => `${j.name} ${coresOf(j.cores)}`.trimEnd()), ...loose.filter((j) => j.waiting !== undefined).map((j) => `${j.name} waits ${j.waiting}`.trimEnd())]
   let head = meters(pc, true)
   if (inkLength(head) > room) {
@@ -196,15 +246,19 @@ export async function drawnJobs($: EngineInterface, room: number): Promise<Ink[]
 
 export const registerJobs: Register = (on) => {
   on('tool.call', { tool: ['Bash', 'PowerShell', 'Monitor'] }, async ($, e, next) => {
-    const c: Command = { owner: e.agentId ?? '', text: plain(String((e as { command?: unknown }).command ?? '')), at: await $.clock.now() }
+    const c: SentCommand = { owner: e.agentId ?? '', text: plain(String((e as { command?: unknown }).command ?? '')), at: await $.clock.now() }
     commands = [...commands.slice(1 - COMMANDS), c]
+    await keep($)
     let isLeft = false // still runs in the background
     try {
       const res = await next(e)
       isLeft = e.tool === 'Monitor' || !!(res.result as { backgroundTaskId?: string } | undefined)?.backgroundTaskId
       return res
     } finally {
-      if (!isLeft) c.ended = await $.clock.now()
+      if (!isLeft) {
+        c.ended = await $.clock.now()
+        await keep($)
+      }
     }
   })
 }

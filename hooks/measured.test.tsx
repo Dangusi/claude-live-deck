@@ -102,16 +102,22 @@ test('several jobs of one agent: the first by name, all cores together', { timeo
   await put(w, [job(w, 'two', { since: secs(w) + 1, cores: 2 }), job(w, 'one')])
   expect(await rowOf($, w, 'a')).toContain('one +1 3.3 cores')
 })
-test('a job that waits stands under the bar, whoever started it; a linked one whose agent is gone too', { timeoutMs: 60_000 }, async ($, on) => {
+test('a job that waits: in the row of its agent, dim and without a bar; a linked one whose agent is gone under the bar', { timeoutMs: 60_000 }, async ($, on) => {
   const w = engine(on)
   await two($, w)
   await tool($, 'a', 'Bash', bg('q run --name render'))
   await tool($, 'b', 'Bash', bg('q run --name page'))
-  await put(w, [job(w, 'render'), job(w, 'page', { cores: undefined, waiting: 'for a free core' })])
-  expect(await line($)).toBe(`${PC} · page waits for a free core`)
-  expect(await rowOf($, w, 'b')).not.toContain('page')
+  await tool($, 'a', 'Bash', bg('q run --name later'))
+  const wait = { cores: undefined, waiting: 'for a free core' }
+  await put(w, [job(w, 'render'), job(w, 'page', wait), job(w, 'later', wait), job(w, 'nobody', wait)], { threads: 12 })
+  expect(await rowOf($, w, 'a')).toMatch(/ · render ▋      1\.3 cores$/) // what runs says more than what waits
+  expect(await rowOf($, w, 'b')).toMatch(/ · page   waits$/)
+  expect((await rowInks($, w, 'b')).at(-1)!.color).toBe('#767676')
+  expect(await line($, 160)).toBe(`${PC} · later waits for a free core · nobody waits for a free core`)
   await end($, w, 'a')
-  expect(await line($)).toContain('render 1.3 cores')
+  await end($, w, 'b')
+  const s = await line($, 200)
+  for (const x of ['render 1.3 cores', 'page waits for', 'later waits for']) expect(s).toContain(x)
 })
 test('list off: the engine draws the rows, so every job stands under the bar', { timeoutMs: 60_000 }, async ($, on) => {
   const w = engine(on)
@@ -245,4 +251,99 @@ test('a sign for the writer that this session is drawn: once a minute while ther
   const n = written.length
   await w.clock.advance(10 * MIN) // the writer is gone
   expect(written.length - n <= 2).toBe(true)
+})
+
+// A reload starts the module's variables over and keeps $.state. The harness starts them over for every test, so what
+// one test left in the state is given to the next.
+let state: any
+let begun: J[] = []
+const keepState = (on: any) => on('state.set', (_: any, e: any, next: any) => (e.key === 'jobLinks' && (state = JSON.parse(JSON.stringify(e.value))), next(e)))
+const giveState = (on: any, value: unknown) => on('state.get', (_: any, e: any, next: any) => (e.key === 'jobLinks' ? { value: { value, version: 1 } } : next(e)))
+test('before a reload: only what the links need is kept, little and short, and nothing without a file', { timeoutMs: 60_000 }, async ($, on) => {
+  const w = engine(on)
+  keepState(on)
+  await two($, w)
+  await tool($, 'b', 'Bash', bg('q run --name early'))
+  expect(state).toBe(undefined)
+  await put(w, [])
+  await tool($, 'b', 'Bash', bg('q run --name page'))
+  begun = [job(w, 'page')]
+  await put(w, begun)
+  for (let i = 0; i < 70; i++) await tool($, 'b', 'Bash', { command: `echo ${i} ${'x'.repeat(5000)}` })
+  await tool($, 'a', 'Bash', bg('q run --name render'))
+  begun.push(job(w, 'render')) // the reload comes before the file names it
+  expect(state.commands).toHaveLength(50)
+  expect(JSON.stringify(state).length < 60_000).toBe(true)
+})
+test('after the reload each job still stands in the row of its agent', { timeoutMs: 60_000 }, async ($, on) => {
+  const w = engine(on)
+  giveState(on, state)
+  await two($, w)
+  await put(w, begun)
+  expect(await rowOf($, w, 'a')).toContain('render 1.3 cores')
+  expect(await rowOf($, w, 'b')).toContain('page   1.3 cores') // its command is no longer among the newest: the link itself was kept
+  expect(await line($)).toBe(PC)
+})
+for (const [i, old] of [undefined, null, 7, [], { commands: 3, owners: 'x' }, { commands: [null, { text: 5 }, { owner: 'a', text: '--name render', at: 'x' }], owners: { 'x render': 4 } }].entries())
+  test(`a state of another shape (${i}) is as good as none`, { timeoutMs: 60_000 }, async ($, on) => {
+    const w = engine(on)
+    giveState(on, old)
+    await two($, w)
+    await tool($, 'a', 'Bash', bg('q run --name render'))
+    await put(w, [job(w, 'render')])
+    expect(await rowOf($, w, 'a')).toContain('render 1.3 cores')
+  })
+
+const named = (description: string, over: object = {}) => ({ description, tokenCount: 50_000, ...cost, ...over })
+test('no command matches: the job is called after the agent, without accents and capitals', { timeoutMs: 60_000 }, async ($, on) => {
+  const w = engine(on)
+  await start($)
+  await begin($, w, 'a', named('Saulė: finishes the film'))
+  await begin($, w, 'b', named('Emilija: film, the start anew'))
+  await begin($, w, 'c', named('Look at the pictures')) // has no name of its own
+  await begin($, w, 'd', named('Check the page', { name: 'Žygis' })) // called so by who started it
+  await put(w, [job(w, 'saule-render'), job(w, 'emilija-look', { command: undefined }), job(w, 'look-page'), job(w, 'zygis-tests'), job(w, 'emilijana-x'), job(w, 'saule')])
+  expect(await rowOf($, w, 'a')).toMatch(/· saule-render 1\.3 cores$/)
+  expect(await rowOf($, w, 'b')).toMatch(/· emilija-look 1\.3 cores$/)
+  expect(await rowOf($, w, 'c')).not.toContain('core')
+  expect(await rowOf($, w, 'd')).toMatch(/· zygis-tests  1\.3 cores$/)
+  expect(await line($, 160)).toBe(`${PC} · emilijana-x 1.3 cores · look-page 1.3 cores · saule 1.3 cores`)
+})
+test('two agents at work with the name: nobody claims the job, not even when one of them ends', { timeoutMs: 60_000 }, async ($, on) => {
+  const w = engine(on)
+  await start($)
+  await begin($, w, 'a', named('Goda: page'))
+  await begin($, w, 'b', named('goda: pictures'))
+  const jobs = [job(w, 'goda-pictures')]
+  await put(w, jobs)
+  for (const id of ['a', 'b']) expect(await rowOf($, w, id)).not.toContain('core')
+  await end($, w, 'a')
+  await put(w, jobs)
+  expect(await rowOf($, w, 'b')).not.toContain('core')
+  expect(await line($)).toContain('goda-pictures 1.3 cores')
+})
+test('a rested agent of the name does not count: alone it claims nothing, beside one at work it is no rival', { timeoutMs: 60_000 }, async ($, on) => {
+  const w = engine(on)
+  await start($)
+  await begin($, w, 'old', named('Goda: page'))
+  await end($, w, 'old')
+  await put(w, [job(w, 'goda-early')])
+  expect(await line($)).toContain('goda-early 1.3 cores')
+  await begin($, w, 'new', named('Goda: pictures'))
+  await put(w, [job(w, 'goda-pictures')])
+  expect(await rowOf($, w, 'new')).toContain('goda-pictures 1.3 cores')
+  await endWaiting($, w, 'new', ['x']) // its turn ended, the job goes on: still at work
+  expect(await rowOf($, w, 'new')).toContain('goda-pictures 1.3 cores')
+})
+test('a command that matches is stronger than a name', { timeoutMs: 60_000 }, async ($, on) => {
+  const w = engine(on)
+  await start($)
+  await begin($, w, 'a', named('Goda: page'))
+  await begin($, w, 'b', named('Rita: tests'))
+  await tool($, 'b', 'Bash', bg('q run --name goda-tests'))
+  await tool($, undefined, 'Bash', bg('q run --name goda-mine')) // the main conversation, in her name
+  await put(w, [job(w, 'goda-tests'), job(w, 'goda-mine')])
+  expect(await rowOf($, w, 'b')).toContain('goda-tests 1.3 cores')
+  expect(await rowOf($, w, 'a')).not.toContain('core')
+  expect(await line($)).toContain('goda-mine 1.3 cores')
 })
