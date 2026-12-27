@@ -14,7 +14,7 @@ const row = (over: object) => ({
 const store: Record<string, unknown> = {}
 function engine(on: any, saved: Record<string, unknown> = {}) {
   for (const k of Object.keys(store)) delete store[k]
-  Object.assign(store, saved)
+  Object.assign(store, { welcomed: true }, saved)
   mock.clock(on, { now: NOW })
   on('store.get', (_: any, e: any) => ({ value: store[e.key] }))
   on('store.set', (_: any, e: any) => ((store[e.key] = e.value), { value: undefined }))

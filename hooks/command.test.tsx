@@ -11,7 +11,7 @@ let registered: any = null
 
 function engine(on: any, saved: Record<string, unknown> = {}, placed = true, steps: Array<Array<any>> = []) {
   for (const k of Object.keys(store)) delete store[k]
-  Object.assign(store, saved)
+  Object.assign(store, { welcomed: true }, saved)
   opened = []
   registered = null
   on('store.get', (_: any, e: any) => ({ value: store[e.key] }))
@@ -102,7 +102,7 @@ test('/live-deck alone opens the picker as a small keyboard dialog', async ($, o
   expect(r.text).toBe(undefined) // the picker is the answer; no transcript line
   expect(opened).toHaveLength(1)
   expect(opened[0]).toMatchObject({ id: 'live-deck', focus: true, closeOnEscape: true })
-  expect(await options($)).toEqual(['typing:on=On ✔', 'typing:demo=Demo', 'typing:off=Off', 'agents:full=Full', 'agents:brief=Brief', 'agents:off=Off ✔', 'list:on=On ✔', 'list:off=Off', 'snow:on=On ✔', 'snow:off=Off'])
+  expect(await options($)).toEqual(['typing:on=On ✔', 'typing:demo=Demo', 'typing:off=Off', 'agents:full=Full', 'agents:brief=Brief', 'agents:off=Off ✔', 'list:on=On ✔', 'list:off=Off', 'bar:auto=Auto ✔', 'bar:both=Both', 'bar:replace=Replace', 'bar:off=Off', 'snow:on=On ✔', 'snow:off=Off'])
 })
 
 test('the picker: Enter on an option switches it, the ✔ moves, and on/off and agents are remembered', async ($, on) => {
@@ -114,27 +114,28 @@ test('the picker: Enter on an option switches it, the ✔ moves, and on/off and 
   await ui.press({ key: 'agents:brief' })
   const now = (await ui.findAll({ type: 'Button' })).map((b: any) => b.text)
   await ui.unmount()
-  expect(now).toEqual(['On', 'Demo', 'Off ✔', 'Full', 'Brief ✔', 'Off', 'On ✔', 'Off', 'On ✔', 'Off'])
+  expect(now).toEqual(['On', 'Demo', 'Off ✔', 'Full', 'Brief ✔', 'Off', 'On ✔', 'Off', 'Auto ✔', 'Both', 'Replace', 'Off', 'On ✔', 'Off'])
   expect(store.typing).toBe('off')
   expect(store.agentsMain).toBe('brief')
 })
 
-test('the picker says what each choice does, and the highlighted one gets the ❯', async ($, on) => {
+test('the picker says what the highlighted choice does, and only that one gets the ❯', async ($, on) => {
   engine(on)
   await start($)
   await run($, '')
-  await $.ui.focus({ component: 'Pane', requestId: 'live-deck', plugin: 'live-deck', element: 'agents:brief', origin: { kind: 'person' } } as any)
-  const ui = await $.ui.mount(PANE('terminal') as any)
-  const row = await ui.find({ key: 'row:agents:brief' })
-  const other = await ui.find({ key: 'row:typing:on' })
-  const texts = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text)
-  await ui.unmount()
-  expect(row?.text ?? JSON.stringify(row?.children)).toContain('❯')
-  expect(other?.text ?? JSON.stringify(other?.children)).not.toContain('❯')
-  for (const words of ["Claude's work types out as it streams", 'next reply only, slow enough to follow', 'nothing above the prompt', "a helper's live typing, under its name", 'just its name and what it is doing', "only Claude's own work"]) {
-    expect(texts).toContain(words)
+  const says = async (element: string) => {
+    await $.ui.focus({ component: 'Pane', requestId: 'live-deck', plugin: 'live-deck', element, origin: { kind: 'person' } } as any)
+    const ui = await $.ui.mount(PANE('terminal') as any)
+    const cell = await ui.find({ key: `cell:${element}` })
+    const texts = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text)
+    await ui.unmount()
+    expect(cell?.text ?? JSON.stringify(cell?.children)).toContain('❯')
+    expect(texts.filter((x: string) => x === '❯')).toHaveLength(1)
+    return texts.join('\n')
   }
-  expect(texts).toContain('↑↓ move · Enter choose · Esc close')
+  expect(await says('agents:brief')).toContain('Agents, main view, brief: just its name and what it is doing')
+  expect(await says('typing:demo')).toContain('Typing, demo: next reply only, slow enough to follow')
+  expect(await says('bar:replace')).toContain('the bar in place of yours (Auto brings yours back)')
 })
 
 test('/live-deck agents opens the picker on the agents setting', async ($, on) => {
@@ -154,7 +155,7 @@ for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     await start($)
     for (const cols of [24, 40, 120]) {
       const ui = await $.ui.mount(PANE(surface, cols) as any)
-      expect(await ui.findAll({ type: 'Button' })).toHaveLength(10)
+      expect(await ui.findAll({ type: 'Button' })).toHaveLength(14)
       await ui.unmount()
     }
   })
@@ -207,7 +208,7 @@ test('unknown words answer with one line of usage and change nothing', async ($,
   }
   expect(opened).toHaveLength(0)
   expect(await current($)).toEqual({ typing: 'on', agents: 'off' })
-  expect(store).toEqual({})
+  expect(store).toEqual({ welcomed: true })
 })
 
 test('the command shows its options as a dim hint after its name', async ($, on) => {
@@ -263,7 +264,7 @@ test('a fresh store: typing on, agents off in the main view (their own view stil
   await it.next() // Claude's reply is streaming
   await clock.advance(150)
   expect(await band($)).toContain('Here is')
-  expect(store).toEqual({}) // nothing written until a choice is made
+  expect(store).toEqual({ welcomed: true }) // nothing written until a choice is made
 })
 
 test('values the store should not hold fall back to the defaults', async ($, on) => {

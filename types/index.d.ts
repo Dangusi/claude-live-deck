@@ -17,7 +17,13 @@ export type Mode = 'on' | 'demo' | 'off'
 export type AgentsMain = 'full' | 'brief' | 'off'
 
 /** Which setting the picker's focus starts on. */
-export type PickerGroup = 'typing' | 'agents' | 'list' | 'snow'
+export type PickerGroup = 'typing' | 'agents' | 'list' | 'bar' | 'snow'
+
+/**
+ * The status bar beside a status line of one's own: auto = the own line stays and the bar shows only where there is
+ * none; both = the bar under it; replace = the bar in its place; off = no bar. No setting of the person is ever edited.
+ */
+export type BarMode = 'auto' | 'both' | 'replace' | 'off'
 
 /** What the agent list shows its prices in. */
 export type Money = 'usd' | 'eur'
@@ -109,7 +115,13 @@ declare module 'claude-code' {
       snow: boolean
       /** The agent list under the prompt drawn by this mod (terminal; remembered). */
       list: boolean
+      /** The status bar (terminal; remembered). */
+      bar: BarMode
+      /** The effort of the main conversation's last request, '' before the first. */
+      effort: string
       money: Money
+      /** The day the plan was bought (YYYY-MM-DD), for the weekly resets still to come; '' = not told. */
+      plan: string
       /** The picker option the keyboard is on (`typing:on`, `agents:brief`, ...), '' for none. */
       pickerFocus: string
       /** Which setting the picker's focus starts on when it opens. */

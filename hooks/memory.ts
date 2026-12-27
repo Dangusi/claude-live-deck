@@ -21,7 +21,8 @@ export function modelName(id: string | undefined): string {
   const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?!\d)/.exec(id ?? '')
   return m ? `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}` : (id ?? '').replace('claude-', '')
 }
-const price = (usd: number, money: Money) => (money === 'eur' ? `€${(usd * EUR_PER_USD).toFixed(2)}` : `$${usd.toFixed(2)}`)
+const comma = (n: number) => n.toFixed(2).replace(/\B(?=(\d{3})+(?=\.))/g, ',')
+export const price = (usd: number, money: Money) => (money === 'eur' ? `€${comma(usd * EUR_PER_USD)}` : `$${comma(usd)}`)
 
 /** Milliseconds until the prompt cache runs out; 0 or less = cold; undefined = not known. */
 export function left(a: Agent, now: number): number | undefined {

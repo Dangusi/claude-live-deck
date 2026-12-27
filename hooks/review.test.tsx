@@ -10,7 +10,7 @@ let agentList: any[] = A1
 
 function engine(on: any, steps: Array<Array<any>>, saved: Record<string, unknown> = {}, toolCall?: (e: any, clock: any) => any) {
   for (const k of Object.keys(store)) delete store[k]
-  Object.assign(store, saved)
+  Object.assign(store, { welcomed: true }, saved)
   agentList = A1
   on('store.get', (_: any, e: any) => ({ value: store[e.key] }))
   on('store.set', (_: any, e: any) => {

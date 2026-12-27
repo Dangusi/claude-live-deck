@@ -1,10 +1,12 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { AgentsMain, Band, BlockView, Mode, Money, PickerGroup, RunRow } from '../types'
+import type { AgentsMain, Band, BarMode, BlockView, Mode, Money, PickerGroup, RunRow } from '../types'
 import { REDRAW_MS, registerAgentList } from './agentlist.js'
 import { newSnow, SNOW_MS, snowCells, stepSnow } from './snow.js'
 import type { Snow } from './snow.js'
+import { hasOwnLine, registerStatusBar } from './statusbar.js'
+import { setBefore } from './total.js'
 
 // Live deck (called live-typing until 1.5.1; that command still works). `/live-deck` opens a small picker; `/live-deck on | off | demo` and
 // `/live-deck agents full | brief | off` switch directly.
@@ -28,6 +30,9 @@ import type { Snow } from './snow.js'
 // agent's name switches between full and brief.
 // Snow (terminal, fullscreen layout; on by default, remembered): falls over the whole window, behind the text.
 // Agent list (terminal; on by default, remembered): the rows under the prompt, in agentlist.tsx.
+// Status bar (terminal; remembered; a status line of one's own stays unless chosen otherwise): statusbar.tsx.
+// The very first start asks how much to show; until that is answered only the typing is on.
+// `/live-deck simple` leaves the typing alone, `/live-deck full` switches everything on.
 
 const tick = atom({ plugin: 'live-deck', key: 'tick' } as const, 0)
 const band = atom({ plugin: 'live-deck', key: 'band' } as const, null)
@@ -36,6 +41,9 @@ const agentsMain = atom({ plugin: 'live-deck', key: 'agentsMain' } as const, 'of
 const mode = atom({ plugin: 'live-deck', key: 'mode' } as const, 'on')
 const snowOn = atom({ plugin: 'live-deck', key: 'snow' } as const, true)
 const listOn = atom({ plugin: 'live-deck', key: 'list' } as const, true)
+const barMode = atom({ plugin: 'live-deck', key: 'bar' } as const, 'auto')
+const plan = atom({ plugin: 'live-deck', key: 'plan' } as const, '')
+const effortNow = atom({ plugin: 'live-deck', key: 'effort' } as const, '')
 const money = atom({ plugin: 'live-deck', key: 'money' } as const, 'usd')
 const pickerFocus = atom({ plugin: 'live-deck', key: 'pickerFocus' } as const, '')
 const pickerStart = atom({ plugin: 'live-deck', key: 'pickerStart' } as const, 'typing')
@@ -44,10 +52,15 @@ const TYPING_STORE_KEY = 'typing'
 const SNOW_STORE_KEY = 'snow'
 const LIST_STORE_KEY = 'list'
 const MONEY_STORE_KEY = 'money'
+const BAR_STORE_KEY = 'bar'
+const PLAN_STORE_KEY = 'plan'
+const WELCOME_STORE_KEY = 'welcomed'
+const WELCOME_MS = 1500 // the first question waits this long: by then a status line of one's own has been seen
 const SNOW_SITE = 'site:underlay' // where the engine draws the layer behind the interface
 const PICKER = 'live-deck' // the picker pane's id
-const PICKER_ROWS = 21
-const LABEL_CELLS = 9 // the picker's label column: "Brief ✔" and a gap
+const PICKER_ROWS = 9 // its rows and the frame
+const TITLE_CELLS = 19 // the picker's first column
+const OPTION_CELLS = 12 // one option: "❯Replace ✔" and a gap
 const AGENT_TOOLS = new Set(['Agent', 'Task']) // the tool that starts a helper agent (Task: its older name)
 
 // The words the command takes; `live` and `name` are older names, still accepted.
@@ -72,13 +85,20 @@ const LIST_OPTIONS = [
   { value: true, label: 'On', what: 'model, context, cost and cache on each row; red = cache ran out' },
   { value: false, label: 'Off', what: "Claude Code's own rows" },
 ]
+const BAR_WORDS: Record<string, BarMode> = { on: 'auto', auto: 'auto', mine: 'auto', both: 'both', replace: 'replace', off: 'off' }
+const BAR_OPTIONS: { value: BarMode; label: string; what: string }[] = [
+  { value: 'auto', label: 'Auto', what: 'shown if you have no status line of your own; yours stays' },
+  { value: 'both', label: 'Both', what: 'the bar, and yours under it' },
+  { value: 'replace', label: 'Replace', what: 'the bar in place of yours (Auto brings yours back)' },
+  { value: 'off', label: 'Off', what: 'no bar; yours stays' },
+]
 const MONEY_WORDS: Record<string, Money> = { usd: 'usd', dollar: 'usd', eur: 'eur', euro: 'eur' }
 // A word's meaning in one of the tables above (own keys only: `constructor` is no setting).
 const wordOf = <T,>(table: Record<string, T>, w: unknown): T | undefined =>
   typeof w === 'string' && Object.prototype.hasOwnProperty.call(table, w) ? table[w] : undefined
 const whatOf = <T extends string>(list: { value: T; what: string }[], v: T) => list.find((o) => o.value === v)?.what ?? ''
 const USAGE =
-  'Use /live-deck on | off | demo, /live-deck agents full | brief | off, /live-deck list on | off | usd | eur, or /live-deck snow on | off; /live-deck alone opens the picker.'
+  'Use /live-deck simple | full, /live-deck on | off | demo, /live-deck agents full | brief | off, /live-deck list on | off | usd | eur, /live-deck bar mine | both | replace | off, or /live-deck snow on | off; /live-deck alone opens the picker.'
 
 async function setAgentsMain($: EngineInterface, v: AgentsMain) {
   await update($, agentsMain, () => v)
@@ -108,6 +128,16 @@ async function setList($: EngineInterface, v: boolean) {
   }
 }
 
+async function setBar($: EngineInterface, v: BarMode) {
+  await update($, barMode, () => v)
+  $.ui.invalidate('ui.render')
+  try {
+    await $.store.set(BAR_STORE_KEY, v)
+  } catch {
+    // kept for this session only
+  }
+}
+
 async function setMoney($: EngineInterface, v: Money) {
   await update($, money, () => v)
   $.ui.invalidate('ui.render')
@@ -115,6 +145,56 @@ async function setMoney($: EngineInterface, v: Money) {
     await $.store.set(MONEY_STORE_KEY, v)
   } catch {
     // kept for this session only
+  }
+}
+
+// Everything at once: simple = the typing alone, full = all of it (a status line of one's own stays).
+async function setAll($: EngineInterface, full: boolean) {
+  await setTyping($, 'on')
+  await setList($, full)
+  await setBar($, full ? 'auto' : 'off')
+  await setSnow($, full)
+}
+
+// The first start ever: nothing stored yet. Simple until the person has answered, so that nothing surprises them.
+async function isFirstStart($: EngineInterface): Promise<boolean> {
+  try {
+    if (await $.store.get(WELCOME_STORE_KEY)) return false
+    const kept = [TYPING_STORE_KEY, AGENTS_STORE_KEY, SNOW_STORE_KEY, LIST_STORE_KEY, MONEY_STORE_KEY, BAR_STORE_KEY]
+    for (const k of kept) if ((await $.store.get(k)) !== undefined) return false
+    return true
+  } catch {
+    return false // no store: nobody could remember the answer
+  }
+}
+
+const SIMPLE = 'Simple: only the live typing'
+const FULL = 'Full: typing, agent list, status bar, snow'
+const KEEP_MINE = 'Keep mine'
+const SHOW_BOTH = 'Show both'
+const USE_BAR = "Use live-deck's"
+
+async function welcome($: EngineInterface) {
+  try {
+    const how = await $.ui.ask('live-deck is installed. How much would you like to see?', { header: 'live-deck', options: [SIMPLE, FULL] })
+    await $.store.set(WELCOME_STORE_KEY, true)
+    if (how !== FULL) {
+      $.ui.log('Simple it is. /live-deck full switches the rest on, /live-deck opens all settings.')
+      return
+    }
+    await setAll($, true)
+    if (hasOwnLine()) {
+      const line = await $.ui.ask('You already have a status line. What should happen to it? (Your settings are never edited: you can go back any time.)', { header: 'Status line', options: [KEEP_MINE, SHOW_BOTH, USE_BAR] })
+      await setBar($, line === SHOW_BOTH ? 'both' : line === USE_BAR ? 'replace' : 'auto')
+    }
+    $.ui.log(`Everything is on. /live-deck simple leaves only the typing, ${hasOwnLine() ? '/live-deck bar mine shows your own status line alone, ' : ''}/live-deck opens all settings.`)
+  } catch {
+    // closed without an answer: it stays simple and does not ask again
+    try {
+      await $.store.set(WELCOME_STORE_KEY, true)
+    } catch {
+      // asked again next time
+    }
   }
 }
 
@@ -166,7 +246,7 @@ async function setTyping($: EngineInterface, chosen: Mode) {
 }
 
 async function statusLine($: EngineInterface) {
-  return `Live typing: ${await read($, mode)} · agents in the main view: ${await read($, agentsMain)} · agent list: ${(await read($, listOn)) ? 'on' : 'off'} · snow: ${(await read($, snowOn)) ? 'on' : 'off'}. ${USAGE}`
+  return `Live typing: ${await read($, mode)} · agents in the main view: ${await read($, agentsMain)} · agent list: ${(await read($, listOn)) ? 'on' : 'off'} · status bar: ${await read($, barMode)} · snow: ${(await read($, snowOn)) ? 'on' : 'off'}. ${USAGE}`
 }
 
 // The picker: a small dialog above the prompt (arrows + Enter, Esc closes). Where no pane can be shown
@@ -883,11 +963,16 @@ async function placeRow($: EngineInterface, b: Block) {
 
 export const register: Register = (on, options) => {
   registerAgentList(on, options)
+  registerStatusBar(on, options)
 
   on('session.start', async ($, e, next) => {
     // Also runs on a reload, which starts this module's state over: drop a band the old code left mid-typing.
     await update($, band, () => null)
     await update($, agentBands, () => ({}))
+    if (e.isInteractive && e.surface === 'terminal' && (await isFirstStart($))) {
+      await setAll($, false)
+      $.clock.after(WELCOME_MS, () => welcome($))
+    }
     // How agents show in the main view: the choice from an earlier session (an older version's `name` is
     // `brief` now), else off.
     let savedAgents: unknown
@@ -910,6 +995,10 @@ export const register: Register = (on, options) => {
     try {
       const saved = await $.store.get(LIST_STORE_KEY)
       await update($, listOn, () => saved !== false)
+      const bar = wordOf(BAR_WORDS, await $.store.get(BAR_STORE_KEY))
+      await update($, barMode, () => bar ?? 'auto')
+      const bought = await $.store.get(PLAN_STORE_KEY)
+      await update($, plan, () => (typeof bought === 'string' ? bought : ''))
       const paid = await $.store.get(MONEY_STORE_KEY)
       await update($, money, () => (paid === 'eur' ? 'eur' : 'usd'))
     } catch {
@@ -934,7 +1023,7 @@ export const register: Register = (on, options) => {
     await $.command.register({
       name: 'live-deck',
       description: 'Live typing, the agent list and the snow: no argument opens the settings picker',
-      argumentHint: '[on|off|demo], [agents full|brief|off], [list on|off|usd|eur] or [snow on|off]',
+      argumentHint: '[simple|full], [on|off|demo], [agents full|brief|off], [list on|off|usd|eur], [bar mine|both|replace|off], [plan YYYY-MM-DD], [spent AMOUNT] or [snow on|off]',
       immediate: true, // switching off (or on) works in the middle of a long reply too
     })
     return next(e)
@@ -1049,6 +1138,38 @@ export const register: Register = (on, options) => {
       await setSnow($, v)
       return { text: `Snow: ${v ? 'on' : 'off'}.` }
     }
+    if (first === 'simple' || first === 'full') {
+      await setAll($, first === 'full')
+      const kept = first === 'full' && hasOwnLine() ? ' Your own status line stays; /live-deck bar both or replace changes that.' : ''
+      return { text: (first === 'full' ? 'Live deck: full (typing, agent list, status bar, snow).' : 'Live deck: simple (only the live typing).') + kept }
+    }
+    // The day the plan was bought: the bar then shows how many weekly resets this plan month still has.
+    if (first === 'plan') {
+      const day = words[1] ?? ''
+      const time = words[2] ?? '12:00' // of use when the plan was bought on a reset day
+      const isOff = day === 'off'
+      if (!isOff && (!/^\d{4}-\d\d-\d\d$/.test(day) || !/^\d\d:\d\d$/.test(time) || Number.isNaN(Date.parse(`${day}T${time}:00`)))) return { text: 'Use /live-deck plan YYYY-MM-DD, with HH:MM if you like (when you bought your plan), or /live-deck plan off.' }
+      const value = isOff ? '' : `${day}T${time}:00`
+      await update($, plan, () => value)
+      await $.store.set(PLAN_STORE_KEY, value)
+      return { text: isOff ? 'Weekly resets: not shown.' : `Plan bought on ${day}: the bar shows ✓ for each weekly reset done and ○ for each still to come.` }
+    }
+    // What was spent before the mod was installed, added to the total.
+    if (first === 'spent') {
+      const usd = Number((words[1] ?? '').replace(/[$,]/g, ''))
+      if (!words[1] || !Number.isFinite(usd) || usd < 0) return { text: 'Use /live-deck spent AMOUNT: dollars spent before this mod, added to the Σ total. 0 takes it away.' }
+      await setBefore($, usd)
+      $.ui.invalidate('ui.render')
+      return { text: `Spent before: $${usd}, now part of the Σ total.` }
+    }
+    if (first === 'bar') {
+      const want = words[1] ?? ''
+      if (!want) return openPicker($, 'bar')
+      const v = wordOf(BAR_WORDS, want)
+      if (!v) return unknown(want)
+      await setBar($, v)
+      return { text: `Status bar: ${v} (${whatOf(BAR_OPTIONS, v)}). Your settings are not touched.` }
+    }
     if (first === 'list') {
       const want = words[1] ?? ''
       if (!want) return openPicker($, 'list')
@@ -1088,54 +1209,50 @@ export const register: Register = (on, options) => {
     const shows = await read($, agentsMain)
     const snows = await read($, snowOn)
     const lists = await read($, listOn)
+    const bars = await read($, barMode)
     const focus = e.props.isFocused ? await read($, pickerFocus) : ''
     const start = await read($, pickerStart)
-    const option = (group: PickerGroup, value: string, label: string, what: string, current: boolean, pick: () => Promise<void>) => {
-      const key = `${group}:${value}`
-      const pointed = focus === key
-      const focusFirst = group === start && current ? { autoFocus: true as const } : {}
-      return (
-        <Box key={`row:${key}`} flexDirection="row">
-          <Text color="suggestion">{pointed ? '❯ ' : '  '}</Text>
-          <Box width={LABEL_CELLS} flexShrink={0}>
-            {current ? (
-              <Button key={key} plain {...focusFirst} onPress={pick}>
-                {label}
-                <Text color="success"> ✔</Text>
-              </Button>
-            ) : (
-              <Button key={key} plain {...focusFirst} onPress={pick}>
-                {label}
-              </Button>
-            )}
-          </Box>
-          <Box flexShrink={1}>
-            <Text dimColor={!pointed} wrap="truncate-end">
-              {what}
-            </Text>
-          </Box>
+    // One row for each setting, so that the picker fits a small window; the last line says what the option means.
+    type Option = { value: string; label: string; what: string; current: boolean; pick: () => Promise<void> }
+    let what = ''
+    const setting = (group: PickerGroup, title: string, options: Option[]) => (
+      <Box key={`row:${group}`} flexDirection="row">
+        <Box width={TITLE_CELLS} flexShrink={0}>
+          <Text wrap="truncate-end">{title}</Text>
         </Box>
-      )
-    }
+        {options.map((o) => {
+          const key = `${group}:${o.value}`
+          const pointed = focus === key || (!focus && group === start && o.current)
+          if (pointed) what = `${title}, ${o.label.toLowerCase()}: ${o.what}`
+          const focusFirst = group === start && o.current ? { autoFocus: true as const } : {}
+          return (
+            <Box key={`cell:${key}`} width={OPTION_CELLS} flexShrink={0}>
+              <Text color="suggestion">{pointed ? '❯' : ' '}</Text>
+              <Button key={key} plain {...focusFirst} onPress={o.pick}>
+                {o.label}
+                {o.current ? <Text color="success"> ✔</Text> : null}
+              </Button>
+            </Box>
+          )
+        })}
+      </Box>
+    )
+    const rows = [
+      setting('typing', 'Typing', TYPING_OPTIONS.map((o) => ({ ...o, current: typing === o.value, pick: () => setTyping($, o.value) }))),
+      setting('agents', 'Agents, main view', AGENTS_OPTIONS.map((o) => ({ ...o, current: shows === o.value, pick: () => setAgentsMain($, o.value) }))),
+      setting('list', 'Agent list', LIST_OPTIONS.map((o) => ({ ...o, value: o.label.toLowerCase(), current: lists === o.value, pick: () => setList($, o.value) }))),
+      setting('bar', 'Status bar', BAR_OPTIONS.map((o) => ({ ...o, current: bars === o.value, pick: () => setBar($, o.value) }))),
+      setting('snow', 'Snow', SNOW_OPTIONS.map((o) => ({ ...o, value: o.label.toLowerCase(), current: snows === o.value, pick: () => setSnow($, o.value) }))),
+    ]
     return (
       <Box flexDirection="column">
-        <Text weight="bold">Live deck</Text>
-        <Box height={1} />
-        <Text>Typing</Text>
-        {TYPING_OPTIONS.map((o) => option('typing', o.value, o.label, o.what, typing === o.value, () => setTyping($, o.value)))}
-        <Box height={1} />
-        <Text>Agents in the main view</Text>
-        {AGENTS_OPTIONS.map((o) => option('agents', o.value, o.label, o.what, shows === o.value, () => setAgentsMain($, o.value)))}
-        <Box height={1} />
-        <Text>Agent list</Text>
-        {LIST_OPTIONS.map((o) => option('list', o.label.toLowerCase(), o.label, o.what, lists === o.value, () => setList($, o.value)))}
-        <Box height={1} />
-        <Text>Snow</Text>
-        {SNOW_OPTIONS.map((o) => option('snow', o.label.toLowerCase(), o.label, o.what, snows === o.value, () => setSnow($, o.value)))}
-        <Box height={1} />
-        <Text dimColor wrap="truncate-end">
-          ↑↓ move · Enter choose · Esc close
-        </Text>
+        {rows}
+        <Text wrap="truncate-end">{what || ' '}</Text>
+        {e.props.scroll.bodyRows >= 7 ? (
+          <Text dimColor wrap="truncate-end">
+            arrows move · Enter choose · Esc close · /live-deck simple | full
+          </Text>
+        ) : null}
       </Box>
     )
   })
@@ -1147,6 +1264,7 @@ export const register: Register = (on, options) => {
     try {
       m = await read($, mode)
       if (e.agentId && isBandMode(m)) await learnName($, e.agentId)
+      if (!e.agentId && (await read($, effortNow)) !== String(e.effort ?? '')) await update($, effortNow, () => String(e.effort ?? ''))
     } catch {
       // watch as live
     }

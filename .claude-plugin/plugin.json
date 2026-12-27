@@ -1,7 +1,7 @@
 {
   "name": "live-deck",
-  "version": "2.0.0",
-  "description": "Claude's work types out live above the prompt, the agent list shows model, context, cost and prompt cache on every row, and snow falls behind the text",
+  "version": "2.1.0",
+  "description": "Claude's work types out live above the prompt, a status bar and an agent list show context, limits, cost and prompt cache, and snow falls behind the text",
   "author": { "name": "Dangis" },
   "license": "MIT",
   "types": "./types/index.d.ts"

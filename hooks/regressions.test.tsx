@@ -10,7 +10,7 @@ const store: Record<string, unknown> = {}
 
 function engine(on: any, steps: Array<Array<any>>, saved: Record<string, unknown> = {}, agents: any[] = [], toolCall?: (e: any) => any) {
   for (const k of Object.keys(store)) delete store[k]
-  Object.assign(store, saved)
+  Object.assign(store, { welcomed: true }, saved)
   on('store.get', (_: any, e: any) => ({ value: store[e.key] }))
   on('store.set', (_: any, e: any) => {
     store[e.key] = e.value

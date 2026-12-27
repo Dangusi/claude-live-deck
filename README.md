@@ -1,18 +1,17 @@
 # live-deck
 
-A Claude Code mod that shows what Claude and its agents are doing, live, in the terminal:
+**See what Claude Code is doing, what it costs, and which agent you should not wake up.**
 
-- **Live typing:** the reply, the thinking, the code and the commands type out letter by letter above the prompt as they stream.
-- **Agent list:** every working agent's row shows its model and effort, its context, what it cost so far and how long its prompt cache still lasts. An agent whose cache ran out turns red and says what waking it costs.
-- **Snow,** behind the text. Because why not.
+A mod for the Claude Code terminal: live typing, a status bar, an agent list with cost and cache timers, and snow.
 
-```
-Shop · Fix the checkout                      Opus 5.6 high · ctx 327k · $7.96
-Shop · Write the import                      Opus 5.6 high · ctx 616k · $18.34 · waiting · cache 12m
-Shop check · Read the diff                   Opus 5.6 high · ctx 402k · $6.10 · waiting · cold · wake $3.22
-```
+![live-deck: live typing, status bar, agent list and snow](docs/live-deck.gif)
 
-![demo](docs/demo.gif)
+| | |
+|---|---|
+| **Live typing** | Replies, thinking, code and commands type out letter by letter while they are being written |
+| **Status bar** | Model, context, cache, limits, weekly resets, cost and total on one line |
+| **Agent list** | Every agent with its task, model, context, cost and cache. Red = waking it is expensive |
+| **Snow** | Falls behind the text, never on it |
 
 ## Install
 
@@ -22,53 +21,112 @@ At the Claude Code prompt:
 /plugin install live-deck --marketplace Dangusi/claude-live-deck
 ```
 
-Answer `y` to add the marketplace, then pick a scope. Or from a shell:
+Answer `y` to add the marketplace, pick a scope, then run `/reload-plugins` or start a new session. From a shell: `claude plugin install live-deck --marketplace Dangusi/claude-live-deck`.
+
+The first start asks how much you want to see:
+
+![First start: simple or full](docs/first-start.gif)
+
+- **Simple:** only the live typing.
+- **Full:** everything. If you already have a status line, it asks what to do with it: keep yours, show both, or use this one.
+
+> **Your settings are never edited.** The mod only draws. Your own status line comes back with `/live-deck bar mine`, and everything is as before once you uninstall it: `/plugin uninstall live-deck`.
+
+## The status bar
+
+![The status bar, explained](docs/status-bar.png)
+
+- **Pace mark `│`:** how much of the window has gone by. If the green runs past it, you are using your limit faster than it refills.
+- **Weekly resets `✓○○○`:** tell it when you bought your plan, `/live-deck plan 2026-01-15`. Bought on a reset day? Add the time: `/live-deck plan 2026-01-15 16:50`.
+- **`Σ` total:** every session on this computer since you installed the mod, counted on this computer only. Add what you spent before with `/live-deck spent 250`.
+- Limits only show on plans that report them. In a narrow window the least important parts leave first.
+
+## The agent list
+
+![The agent list, explained](docs/agent-list.png)
+
+### Why "cold" matters
+
+An agent sends its whole context to the model again at **every step**. Claude keeps a ready copy of it, the prompt cache, so that this is cheap. But the copy runs out: after 5 minutes by default for agents, or after 1 hour. The next step then pays for the whole context again.
+
+[Prices](https://platform.claude.com/docs/en/about-claude/pricing) compared with reading the text fresh once (Opus 5.5 and 5.6):
+
+| | Price |
+|---|---|
+| Read fresh | 1x |
+| Save a 5-minute copy | 1.25x |
+| Save a 1-hour copy | 2x |
+| Read from the copy | **0.05x** |
+
+So for an agent with 400k tokens of context that waits 20 minutes for a slow test:
+
+| | What its next step costs |
+|---|---|
+| 5-minute copy: gone, saved again | 400k x 1.25 = **500k** |
+| 1-hour copy: still there | 400k x 0.05 = **20k** |
+
+### What I measured
+
+From 406 of my own agents in 12 sessions, replayed at list prices:
+
+- **31 %** of what the agents cost was context paid for a second time after a wait.
+- With the 1-hour copy they would have been about **20 % cheaper**. Not always: an agent that never waits gets more expensive, and one of the sessions would have too.
+- A fresh agent used about **409k** tokens' worth before its first change (median of 185). Waking a cold one costs about 2x its context with a 1-hour copy. So the break-even is near **200k**:
+
+| Cold agent's context | Waking it | Better |
+|---|---|---|
+| 100k | 200k | wake it |
+| 200k | 400k | a tie |
+| 400k | 800k | start a fresh one from its notes |
+| 600k | 1,200k | start a fresh one from its notes |
+
+Your numbers will differ. To give your agents the 1-hour copy, put this into `~/.claude/settings.json` (the mod does not do it for you):
+
+```json
+{ "subagentPromptCacheTtl": "1h" }
+```
+
+## The snow
+
+It falls behind the interface and only shows where the screen is empty, so it never covers a word.
+
+| Empty chat | Full chat |
+|---|---|
+| ![Snow in an empty chat](docs/snow-empty.gif) | ![Snow behind a full chat](docs/snow-full.gif) |
+
+It needs the fullscreen layout (`"tui": "fullscreen"`). Claude Code has some snow of its own in winter; `/snow` turns that off.
+
+## Commands
+
+`/live-deck` opens the settings: arrows to move, Enter to choose, Esc to close. Or directly:
 
 ```
-claude plugin install live-deck --marketplace Dangusi/claude-live-deck
-```
-
-Then run `/reload-plugins` or start a new session. Everything is on from the start.
-
-Until version 1.5.1 this mod was called **live-typing**. To move over: `/plugin uninstall live-typing`, then install as above. The command `/live-typing` still works; settings start fresh.
-
-## Use
-
-`/live-deck` opens a small picker: arrows to move, Enter to choose, Esc to close.
-
-- Typing: On, Demo (the next reply only, slow enough to follow, then back), Off.
-- Snow: On, Off. In the terminal's fullscreen layout (`"tui": "fullscreen"`), snow falls over the whole window, behind the text and never on it. It is on from the start.
-- Agent list: On, Off (Claude Code's own rows).
-- Agents in the main view: Full (a helper agent's live typing under its name, while Claude is idle or waiting on it), Brief (just its name and what it is doing, when it starts and finishes), Off.
-
-The same without the picker:
-
-```
-/live-deck on | off | demo
-/live-deck agents full | brief | off
-/live-deck list on | off
-/live-deck list usd | eur
+/live-deck simple | full                       only the typing, or everything
+/live-deck on | off | demo                     live typing (demo: one slow reply)
+/live-deck agents full | brief | off           agents' live typing in the main view
+/live-deck list on | off | usd | eur           the agent list, and the currency
+/live-deck bar mine | both | replace | off     the status bar beside your own
 /live-deck snow on | off
+/live-deck plan 2026-01-15 [16:50]             when you bought your plan, for the weekly resets
+/live-deck spent 250                           dollars spent before this mod, added to the total
 ```
 
-On/Off, the agent list, its currency, the snow and the agents setting are remembered for new sessions; Demo is not. Agents start as Off, the snow as On. A helper agent's own view (opened from the tasks list) always shows its typing.
+Everything is remembered for new sessions.
 
-A reply types where it will stay. In the fullscreen layout (`"tui": "fullscreen"`) it types right in the transcript, under your prompt in a short chat and at the bottom in a long one, so the text never jumps when it is done; if you have scrolled up, the band above the prompt shows it meanwhile. On the classic screen the band types it and the transcript takes over from where the band left off. Code, commands and tools always type in the band.
+## Good to know
 
-Known limit: Claude Code gives a mod at most 500 transcript rows per conversation. In a very long fullscreen conversation, replies after that type in the band above the prompt instead.
+- **Prices are estimates** at API list prices. On a subscription they show how fast your limit goes, not what you pay. Euros use a fixed, rough rate.
+- **Private:** the mod sends nothing anywhere. Its numbers come from Claude Code and stay on your computer.
+- **Own total:** if you add up several computers yourself, write `{ "usd": 1234.5 }` to `~/.claude/live-deck-total.json` and the bar shows that instead.
+- The status bar, the agent list and the snow are for the terminal. The live typing also works in the desktop app.
+- In very long fullscreen chats (over 500 replies) the typing moves to the band above the prompt.
+- **Coming from live-typing?** That was this mod's name until 1.5.1. Uninstall it, then install live-deck; `/live-typing` still works as a command.
 
-### Reading the agent list
-
-- **ctx** is what the agent carries along at every step. Yellow from 300k, red from 500k.
-- **cache 12m**: Claude keeps an agent's context ready for 5 minutes or 1 hour after each request. Shown while an agent waits, yellow for the last 10 minutes.
-- **cold · wake $3.22**: the cache ran out, so the next step writes the whole context again, at about this price. For a large agent, a fresh one is often cheaper.
-- Prices are estimates at API list prices; on a subscription they show how fast your limit goes, not what you pay. Euros use a fixed, rough rate.
-- Workers keep their cache for 5 minutes by default. If yours often wait on long commands, `"subagentPromptCacheTtl": "1h"` in `settings.json` can be cheaper.
-- The list draws in the terminal only.
+The top picture and the two explained ones are drawn with made-up projects; the others are recorded in a real session.
 
 ## Bugs and ideas
 
-Open an issue: https://github.com/Dangusi/claude-live-deck/issues
+[Open an issue](https://github.com/Dangusi/claude-live-deck/issues).
 
 ## License
 

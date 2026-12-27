@@ -11,7 +11,7 @@ let registered: any = null
 
 function engine(on: any, saved: Record<string, unknown> = {}, placed = true, steps: Array<Array<any>> = []) {
   for (const k of Object.keys(store)) delete store[k]
-  Object.assign(store, saved)
+  Object.assign(store, { welcomed: true }, saved)
   opened = []
   registered = null
   on('store.get', (_: any, e: any) => ({ value: store[e.key] }))
