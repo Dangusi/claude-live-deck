@@ -1,3 +1,7 @@
+<a href="https://dangusi.github.io/live-deck-video/"><img src="https://dangusi.github.io/live-deck-video/readme-bait.png" alt="Don't wake it: a red Pepe beside a cold Claude agent. A video" width="640"></a>
+
+**bro came for the thumbnail. bro is leaving with a dev tool.**
+
 # live-deck
 
 **Claude Code goes quiet. This shows what it's doing.**
