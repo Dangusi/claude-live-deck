@@ -28,9 +28,12 @@ if (!has('company/STATE.md') && !has('company/TODO.md')) {
 
 const FILES = ['CLAUDE.md', 'company/STATE.md', 'company/TODO.md', 'company/PRODUCT.md', 'company/PEOPLE.md', 'company/DECISIONS.md']
 for (const file of FILES) if (!has(file)) wrong.push(`${file} is missing`)
-for (const [file, limit] of [['CLAUDE.md', 80], ['company/STATE.md', 60]]) {
-  const count = read(file).trimEnd().split('\n').length
-  if (count > limit) wrong.push(`${file} has ${count} lines, the limit is ${limit}: make it shorter, the past is in Git`)
+const long = read('CLAUDE.md').trimEnd().split('\n').length
+if (long > 80) wrong.push(`CLAUDE.md has ${long} lines, the limit is 80`)
+// Every session pays for these two again. They grow fastest where they are needed most.
+for (const [file, limit, help] of [['company/STATE.md', 8, 'rewrite it with what is true now, the past is in Git'], ['company/TODO.md', 25, 'slim.mjs beside this script moves long texts, Later and old Done into files of their own']]) {
+  const size = Buffer.byteLength(read(file)) / 1024
+  if (size > limit) wrong.push(`${file} is ${Math.ceil(size)} KB, the limit is ${limit}: ${help}`)
 }
 
 const state = read('company/STATE.md'), todo = read('company/TODO.md'), people = read('company/PEOPLE.md')
@@ -78,7 +81,11 @@ else {
   }
 }
 
-const show = (title, text) => { if (text) console.log(`## ${title}\n${text}\n`) }
+// Only a look: at most 12 lines of each part, at most 260 characters of a line. The files hold the rest.
+const show = (title, text) => {
+  const all = lines(text)
+  if (all.length) console.log(`## ${title}\n${all.slice(0, 12).map((line) => line.length > 260 ? `${line.slice(0, 260)} ...` : line).join('\n')}${all.length > 12 ? `\n(${all.length - 12} more lines)` : ''}\n`)
+}
 console.log(`# ${root}${stamp ? `, state of ${stamp[1]} ${stamp[2]}` : ''}\n`)
 show('Settings', lines(settings).filter((line) => line.startsWith('- ')).join('\n'))
 for (const name of ['Working now', 'What stands', 'Not working, not proven', 'Next step']) show(name, section(state, name))

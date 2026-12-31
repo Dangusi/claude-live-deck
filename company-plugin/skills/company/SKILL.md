@@ -24,8 +24,10 @@ The owner typed: `$ARGUMENTS`
 | File | Holds | Limit |
 |---|---|---|
 | `CLAUDE.md` | the door: what this is, commands, hard rules, traps, the settings of the company | 80 lines |
-| `company/STATE.md` | what is true NOW: who works on what, what stands, the next step | 60 lines |
-| `company/TODO.md` | the board, the only to-do list of this project | 1 or 2 lines an item |
+| `company/STATE.md` | what is true NOW: who works on what, what stands, the next step | 8 KB |
+| `company/TODO.md` | the board, the only to-do list of this project: what is open and near | 25 KB, an item at most 600 characters |
+| `company/items/<number>.md` | the long text of one item | read only for that item |
+| `company/LATER.md`, `DONE.md` | ideas and what rests; older finished items | read only when asked |
 | `company/PRODUCT.md` | what we build, for whom, what "good" means, what we leave out | one page |
 | `company/PEOPLE.md` | who was hired, for what, how it went | one line each |
 | `company/DECISIONS.md` | what was decided and why, newest on top | a few lines each |
@@ -33,6 +35,7 @@ The owner typed: `$ARGUMENTS`
 
 - One fact has one home. Other files point to it.
 - STATE is rewritten, not added to. The past is in Git.
+- The limits are real: every session pays for STATE and TODO again, and they grow fastest where they are needed most. Too big? At a calm moment `node "${CLAUDE_SKILL_DIR}/slim.mjs"` shows how the board would shrink, with `--write` it does it; nothing is lost. What is still too much then is a decision: what is really near? The rest goes to LATER.md.
 - Only you write the files directly in `company/`. A worker writes only the own note. So branches do not fight.
 - Headings and the words `done when:` and `who:` stay in English, because the check reads them. The rest may be in the owner's language.
 
@@ -41,7 +44,7 @@ The owner typed: `$ARGUMENTS`
 1. Run the check. Exactly this line, alone, with no `cd` and nothing behind it, then it needs no permission:
    `node "${CLAUDE_SKILL_DIR}/check.mjs"`
    It looks at the current folder. (Another folder: put its path behind it.) It prints what stands, the board and unfinished branches, and names what has drifted. It changes nothing. No Node on this computer? Read STATE and TODO, then run `git status` and `git branch --no-merged`.
-2. Repair what it names. Read unfinished branches before you hire: often half of the next job is done there.
+2. Repair first what would mislead the next step; the rest at a calm moment. Read unfinished branches before you hire: often half of the next job is done there.
 3. If "Working now" in STATE names another session that is still at it, take a different part or ask.
 4. Tell the owner in two or three lines what stands and what starts now. Then start. Do not ask for approval of what is already on the board.
 
@@ -71,11 +74,11 @@ Before the first hire of a session load the skill `company:hiring`. It has the b
 ## The board
 
 - Everything about the project goes there: features, bugs, ideas, promises.
-- Next is in order. The top item is taken first. Next is empty? The best of Later moves up, broken things first.
+- Next is in order. The top item is taken first. Next is empty? The best of LATER.md moves up, broken things first.
 - Form: `- [ ] 7. Undo works after a second edit · done when: its test is green and it was clicked once · who: Mia`
 - Doing holds no more items than there are workers.
 - An idea in the middle of the work goes to Next or Later, not into a running job. Say in one line where it stands. Do it at once only if the owner says "now" or something is broken for them.
-- Done keeps the last ten.
+- Done keeps the last ten, the older ones go to DONE.md.
 
 ## How it is built
 

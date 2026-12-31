@@ -97,6 +97,7 @@ Updated <YYYY-MM-DD HH:MM>
 ## Waiting for the owner
 
 ## Later
+See `company/LATER.md`.
 
 ## Done
 ```

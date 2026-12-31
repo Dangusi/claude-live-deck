@@ -49,7 +49,7 @@ To find your words it reads the chat file that Claude Code keeps on your compute
 One folder, `company/`, with plain text files. You can read them. You do not have to.
 
 - `STATE.md`: what is true now, and the next step
-- `TODO.md`: the board
+- `TODO.md`: the board. It is kept small: long texts, ideas and old finished things get files of their own
 - `PRODUCT.md`: what it is, and what "good" means
 - `PEOPLE.md`: who was hired, and how it went
 - `DECISIONS.md`: what was decided, and why
